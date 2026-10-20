@@ -1,0 +1,409 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "scenekiln",
+    "description": "Scenekiln — a local D&D session pipeline: record the table, transcribe and analyze each chunk, generate cinematic scene images for a TV display, and keep the campaign's characters and places in a knowledge layer.",
+    "version": "0.1.0"
+  },
+  "servers": [
+    { "url": "http://localhost:9004", "description": "Direct/local dev" }
+  ],
+  "tags": [
+    { "name": "health", "description": "Liveness" },
+    { "name": "characters", "description": "Character sheets" },
+    { "name": "session-state", "description": "Active session state / SSE" },
+    { "name": "campaigns", "description": "Campaigns and campaign-scoped characters" },
+    { "name": "settings", "description": "Global settings" },
+    { "name": "sessions", "description": "Campaign-scoped sessions" },
+    { "name": "session-controls", "description": "Controls for the one always-active session" },
+    { "name": "tv", "description": "Session TV display page" },
+    { "name": "static", "description": "Static file mounts" }
+  ],
+  "paths": {
+    "/health": {
+      "get": {
+        "tags": ["health"],
+        "summary": "Health check",
+        "responses": { "200": { "description": "OK", "content": { "application/json": { "schema": { "type": "object", "properties": { "status": { "type": "string", "example": "ok" } } } } } } }
+      }
+    },
+    "/": {
+      "get": {
+        "tags": ["static"],
+        "summary": "Landing page (links to /characters and /atmosphere)",
+        "responses": { "200": { "description": "HTML page" } }
+      }
+    },
+    "/api/characters": {
+      "get": {
+        "tags": ["characters"],
+        "summary": "List all characters, keyed by filename",
+        "responses": { "200": { "description": "OK" } }
+      }
+    },
+    "/api/characters/{name}": {
+      "put": {
+        "tags": ["characters"],
+        "summary": "Write one character's full JSON (filename must match ^[A-Za-z0-9_-]+\\.json$)",
+        "parameters": [{ "name": "name", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "requestBody": { "content": { "application/json": { "schema": { "type": "object" } } } },
+        "responses": { "200": { "description": "OK" }, "400": { "description": "Invalid filename" }, "500": { "description": "Error" } }
+      }
+    },
+    "/api/state": {
+      "get": {
+        "tags": ["session-state"],
+        "summary": "Snapshot of the currently active session's state",
+        "responses": { "200": { "description": "OK" } }
+      }
+    },
+    "/events": {
+      "get": {
+        "tags": ["session-state"],
+        "summary": "Server-Sent Events stream of session state updates",
+        "responses": { "200": { "description": "text/event-stream" } }
+      }
+    },
+    "/api/campaigns": {
+      "get": {
+        "tags": ["campaigns"],
+        "summary": "List all campaigns",
+        "responses": { "200": { "description": "OK" } }
+      },
+      "post": {
+        "tags": ["campaigns"],
+        "summary": "Create a new campaign",
+        "requestBody": { "content": { "application/json": { "schema": { "type": "object", "properties": { "name": { "type": "string" }, "gameMasterName": { "type": "string" } }, "required": ["name"] } } } },
+        "responses": { "200": { "description": "Created campaign" }, "500": { "description": "Error" } }
+      }
+    },
+    "/api/campaigns/current": {
+      "get": {
+        "tags": ["campaigns"],
+        "summary": "Get the currently selected campaign id",
+        "responses": { "200": { "description": "OK" } }
+      }
+    },
+    "/api/campaigns/{campaignId}": {
+      "put": {
+        "tags": ["campaigns"],
+        "summary": "Update campaign name or Game Master",
+        "parameters": [{ "name": "campaignId", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "requestBody": { "content": { "application/json": { "schema": { "type": "object", "properties": { "name": { "type": "string" }, "gameMasterName": { "type": "string" }, "stylePrompt": { "type": "string", "description": "Opens every generated image prompt" } } } } } },
+        "responses": { "200": { "description": "Updated campaign" }, "400": { "description": "Invalid input" }, "500": { "description": "Error" } }
+      },
+      "get": {
+        "tags": ["campaigns"],
+        "summary": "Get a single campaign by id",
+        "parameters": [{ "name": "campaignId", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": { "200": { "description": "OK" }, "404": { "description": "Not found" } }
+      }
+    },
+    "/api/campaigns/{campaignId}/select": {
+      "post": {
+        "tags": ["campaigns"],
+        "summary": "Select a campaign as the current active one",
+        "parameters": [{ "name": "campaignId", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": { "200": { "description": "OK" }, "500": { "description": "Error" } }
+      }
+    },
+    "/api/campaigns/{campaignId}/characters": {
+      "post": {
+        "tags": ["campaigns"],
+        "summary": "Add a character to a campaign's roster",
+        "parameters": [{ "name": "campaignId", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "requestBody": { "content": { "application/json": { "schema": { "type": "object", "properties": { "name": { "type": "string" }, "description": { "type": "string" }, "playerName": { "type": "string" }, "visual": { "type": "string" }, "referencePosition": { "type": "string", "enum": ["left", "center", "right", "none"] } }, "required": ["name", "description"] } } } },
+        "responses": { "200": { "description": "OK" }, "500": { "description": "Error" } }
+      }
+    },
+    "/api/campaigns/{campaignId}/characters/visual-cards/generate": {
+      "post": {
+        "tags": ["campaigns"],
+        "summary": "Propose an English visual card (fixed appearance for the image model) per roster character from the campaign photo via a vision LLM. Proposal only — nothing is persisted.",
+        "parameters": [{ "name": "campaignId", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": { "200": { "description": "{ ok, cards: [{ characterId, name, visual, referencePosition }] }" }, "500": { "description": "Error" } }
+      }
+    },
+    "/api/campaigns/{campaignId}/characters/visual-cards": {
+      "put": {
+        "tags": ["campaigns"],
+        "summary": "Save reviewed visual cards for several characters at once",
+        "parameters": [{ "name": "campaignId", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "requestBody": { "content": { "application/json": { "schema": { "type": "object", "properties": { "cards": { "type": "array", "items": { "type": "object", "properties": { "characterId": { "type": "string" }, "visual": { "type": "string" }, "referencePosition": { "type": "string", "enum": ["left", "center", "right", "none"] } }, "required": ["characterId", "visual"] } } }, "required": ["cards"] } } } },
+        "responses": { "200": { "description": "Updated campaign" }, "400": { "description": "Invalid body" }, "500": { "description": "Error" } }
+      }
+    },
+    "/api/campaigns/{campaignId}/characters/{characterId}": {
+      "put": {
+        "tags": ["campaigns"],
+        "summary": "Update a campaign roster character",
+        "parameters": [
+          { "name": "campaignId", "in": "path", "required": true, "schema": { "type": "string" } },
+          { "name": "characterId", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "requestBody": { "content": { "application/json": { "schema": { "type": "object", "properties": { "name": { "type": "string" }, "description": { "type": "string" }, "playerName": { "type": "string" }, "visual": { "type": "string" }, "referencePosition": { "type": "string", "enum": ["left", "center", "right", "none"] } } } } } },
+        "responses": { "200": { "description": "OK" }, "500": { "description": "Error" } }
+      },
+      "delete": {
+        "tags": ["campaigns"],
+        "summary": "Remove a character from a campaign's roster",
+        "parameters": [
+          { "name": "campaignId", "in": "path", "required": true, "schema": { "type": "string" } },
+          { "name": "characterId", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": { "200": { "description": "OK" }, "500": { "description": "Error" } }
+      }
+    },
+    "/api/campaigns/{campaignId}/photo": {
+      "post": {
+        "tags": ["campaigns"],
+        "summary": "Upload or replace the manually selected campaign photo. It is sent as the visual reference for every generated session scene.",
+        "parameters": [{ "name": "campaignId", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "requestBody": { "required": true, "content": { "image/jpeg": { "schema": { "type": "string", "format": "binary" } }, "image/png": { "schema": { "type": "string", "format": "binary" } }, "image/webp": { "schema": { "type": "string", "format": "binary" } } } },
+        "responses": { "200": { "description": "Updated campaign" }, "400": { "description": "Invalid or oversized image" } }
+      },
+      "delete": {
+        "tags": ["campaigns"],
+        "summary": "Clear the campaign photo; subsequent scene images are generated without a visual reference.",
+        "parameters": [{ "name": "campaignId", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": { "200": { "description": "Updated campaign" }, "500": { "description": "Error" } }
+      }
+    },
+    "/api/settings": {
+      "get": {
+        "tags": ["settings"],
+        "summary": "Get global settings",
+        "responses": { "200": { "description": "OK" } }
+      },
+      "patch": {
+        "tags": ["settings"],
+        "summary": "Update global settings",
+        "requestBody": { "content": { "application/json": { "schema": { "type": "object" } } } },
+        "responses": { "200": { "description": "Updated settings" }, "500": { "description": "Error" } }
+      }
+    },
+    "/api/campaigns/{campaignId}/sessions": {
+      "get": {
+        "tags": ["sessions"],
+        "summary": "List sessions for a campaign",
+        "parameters": [{ "name": "campaignId", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": { "200": { "description": "OK" } }
+      }
+    },
+    "/api/campaigns/{campaignId}/sessions/start": {
+      "post": {
+        "tags": ["sessions"],
+        "summary": "Start a new session in a campaign",
+        "parameters": [{ "name": "campaignId", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "requestBody": { "content": { "application/json": { "schema": { "type": "object", "properties": { "name": { "type": "string" }, "initialDescription": { "type": "string" } } } } } },
+        "responses": { "200": { "description": "OK" }, "500": { "description": "Error" } }
+      }
+    },
+    "/api/campaigns/{campaignId}/sessions/{id}/continue": {
+      "post": {
+        "tags": ["sessions"],
+        "summary": "Resume/continue an existing session",
+        "parameters": [
+          { "name": "campaignId", "in": "path", "required": true, "schema": { "type": "string" } },
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": { "200": { "description": "OK" }, "500": { "description": "Error" } }
+      }
+    },
+    "/api/campaigns/{campaignId}/sessions/{id}": {
+      "delete": {
+        "summary": "Permanently delete a session and all session-owned files",
+        "description": "Idempotent: an already absent session succeeds. Stop recording and wait for processing before deleting the active session. Campaign data and other sessions are preserved.",
+        "parameters": [
+          {
+            "name": "campaignId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deleted or already absent"
+          },
+          "400": {
+            "description": "Invalid or unsafe session path"
+          },
+          "409": {
+            "description": "Session recording or processing; retry once stopped"
+          },
+          "500": {
+            "description": "Cleanup failed; safe to retry"
+          }
+        }
+      },
+      "patch": {
+        "tags": ["sessions"],
+        "summary": "Update a session's name/initialDescription",
+        "parameters": [
+          { "name": "campaignId", "in": "path", "required": true, "schema": { "type": "string" } },
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "requestBody": { "content": { "application/json": { "schema": { "type": "object", "properties": { "name": { "type": "string" }, "initialDescription": { "type": "string" } } } } } },
+        "responses": { "200": { "description": "OK" }, "500": { "description": "Error" } }
+      },
+      "get": {
+        "tags": ["sessions"],
+        "summary": "Get session detail (used by the session-scoped TV page to poll for the latest image)",
+        "parameters": [
+          { "name": "campaignId", "in": "path", "required": true, "schema": { "type": "string" } },
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": { "200": { "description": "OK" }, "404": { "description": "Session not found" } }
+      }
+    },
+    "/api/campaigns/{campaignId}/sessions/{id}/chunks": {
+      "post": {
+        "tags": ["sessions"],
+        "summary": "Upload a finished audio chunk blob from the browser's MediaRecorder; wired into the transcribe/analyze/image pipeline",
+        "parameters": [
+          { "name": "campaignId", "in": "path", "required": true, "schema": { "type": "string" } },
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "requestBody": { "content": { "application/octet-stream": { "schema": { "type": "string", "format": "binary" } } } },
+        "responses": {
+          "202": { "description": "Accepted and queued for processing" },
+          "400": { "description": "No audio data received" },
+          "404": { "description": "Session not found" },
+          "409": { "description": "Not the currently active session" },
+          "500": { "description": "Error" }
+        }
+      }
+    },
+    "/api/campaigns/{campaignId}/sessions/{id}/recording/start": {
+      "post": {
+        "tags": ["sessions"],
+        "summary": "Browser announcing that its MediaRecorder is actually capturing for this session; flips status to RECORDING and arms the heartbeat watchdog",
+        "parameters": [
+          { "name": "campaignId", "in": "path", "required": true, "schema": { "type": "string" } },
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": { "200": { "description": "OK" }, "409": { "description": "Not the currently active session, or already recording" }, "500": { "description": "Error" } }
+      }
+    },
+    "/api/session/stop": {
+      "post": {
+        "tags": ["session-controls"],
+        "summary": "Stop the currently active session's recording",
+        "responses": { "200": { "description": "OK" }, "500": { "description": "Error" } }
+      }
+    },
+    "/api/session/recording/heartbeat": {
+      "post": {
+        "tags": ["session-controls"],
+        "summary": "Keepalive sent every few seconds by the browser tab that's recording; if it stops arriving the recording flag is auto-cleared after a timeout",
+        "responses": { "200": { "description": "OK" }, "500": { "description": "Error" } }
+      }
+    },
+    "/api/chunks/{id}/retry": {
+      "post": {
+        "tags": ["session-controls"],
+        "summary": "Retry processing of a failed chunk",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": { "200": { "description": "OK" }, "500": { "description": "Error" } }
+      }
+    },
+    "/api/chunks/{id}": {
+      "get": {
+        "tags": ["session-controls"],
+        "summary": "Fetch a single chunk's transcript and analysis (e.g. the generate_image reason) for on-demand display",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": { "200": { "description": "OK" }, "404": { "description": "Unknown chunk" } }
+      }
+    },
+    "/api/campaigns/{campaignId}/sessions/{id}/recap": {
+      "post": {
+        "tags": ["sessions"],
+        "summary": "Trigger recap generation (narration + TTS + timings) for a finished session; async — poll /recap/status or fetch /recap once ready. Idempotent: a cached READY recap is returned without re-synthesizing.",
+        "parameters": [
+          { "name": "campaignId", "in": "path", "required": true, "schema": { "type": "string" } },
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "202": { "description": "Accepted (or already READY) — poll status for progress" },
+          "400": { "description": "Session is not eligible for a recap (no/too few captioned images)" },
+          "404": { "description": "Session not found, or recap disabled" },
+          "502": { "description": "TTS provider failure — retriable" }
+        }
+      },
+      "get": {
+        "tags": ["sessions"],
+        "summary": "Fetch the recap manifest: { audio_url, duration_ms, slides: [{ image_url, caption, start_ms, duration_ms }] }. Only populated once status is READY.",
+        "parameters": [
+          { "name": "campaignId", "in": "path", "required": true, "schema": { "type": "string" } },
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": { "200": { "description": "OK (status field indicates readiness even before slides/audio exist)" }, "404": { "description": "Session not found, or recap disabled" } }
+      }
+    },
+    "/api/campaigns/{campaignId}/sessions/{id}/recap/status": {
+      "get": {
+        "tags": ["sessions"],
+        "summary": "Poll recap generation status without pulling the full manifest",
+        "parameters": [
+          { "name": "campaignId", "in": "path", "required": true, "schema": { "type": "string" } },
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": { "200": { "description": "OK — status is one of PENDING|GENERATING_SCRIPT|GENERATING_AUDIO|READY|FAILED|NOT_REQUESTED" }, "404": { "description": "Session not found, or recap disabled" } }
+      }
+    },
+    "/campaign/{campaignId}/session/{sessionId}/tv": {
+      "get": {
+        "tags": ["tv"],
+        "summary": "Session-scoped TV display page (shows latest generated scene image)",
+        "parameters": [
+          { "name": "campaignId", "in": "path", "required": true, "schema": { "type": "string" } },
+          { "name": "sessionId", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": { "200": { "description": "HTML page" } }
+      }
+    },
+    "/media/{*path}": {
+      "get": {
+        "tags": ["static"],
+        "summary": "Static mount serving campaign media (audio/transcripts/images) from data/campaigns",
+        "parameters": [{ "name": "path", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": { "200": { "description": "File" } }
+      }
+    },
+    "/characters/{*path}": {
+      "get": {
+        "tags": ["static"],
+        "summary": "Static mount serving the character-sheet UI (public/characters)",
+        "parameters": [{ "name": "path", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": { "200": { "description": "File" } }
+      }
+    },
+    "/atmosphere/{*path}": {
+      "get": {
+        "tags": ["static"],
+        "summary": "Static mount serving the campaign/session admin UI (public/control)",
+        "parameters": [{ "name": "path", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": { "200": { "description": "File" } }
+      }
+    },
+    "/tv/{*path}": {
+      "get": {
+        "tags": ["static"],
+        "summary": "Legacy flat /tv static mount (un-scoped, falls back to whichever session is active); prefer the RESTful /campaign/:id/session/:id/tv route",
+        "parameters": [{ "name": "path", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": { "200": { "description": "File" } }
+      }
+    }
+  }
+}

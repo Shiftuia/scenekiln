@@ -1,0 +1,72 @@
+services:
+  scenekiln:
+    build:
+      context: .
+      args:
+        APP_UID: "${APP_UID:-1000}"
+        APP_GID: "${APP_GID:-1000}"
+    image: scenekiln:local
+    container_name: scenekiln
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      - TZ=Asia/Jerusalem
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-dnd_helper}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}@postgres:5432/${POSTGRES_DB:-dnd_helper}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./data:/app/data
+    ports:
+      - "${BIND_ADDR:-0.0.0.0}:${PORT:-9004}:9004"
+    networks:
+      - database
+    # Measured idle RSS ~180MB; headroom for chunk-processing/image-generation
+    # bursts on a shared 7GB host. oom_score_adj outbids
+    # short-lived test/build processes so the kernel kills those first under
+    # memory pressure instead of a live service (root default is 0; more
+    # negative = less likely to be OOM-killed).
+    mem_limit: ${APP_MEM_LIMIT:-768m}
+    mem_reservation: ${APP_MEM_RESERVATION:-256m}
+    cpus: ${APP_CPUS:-2.0}
+    oom_score_adj: ${APP_OOM_SCORE_ADJ:--500}
+
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: scenekiln-postgres
+    restart: unless-stopped
+    environment:
+      - TZ=Asia/Jerusalem
+      - POSTGRES_USER=${POSTGRES_USER:-dnd_helper}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
+      - POSTGRES_DB=${POSTGRES_DB:-dnd_helper}
+    # shared_buffers/work_mem sized to stay well under mem_limit even at
+    # max_connections (default 100 * work_mem is the worst case) — the
+    # pgvector image's postgres defaults (shared_buffers=128MB) already fit,
+    # work_mem is the one that can blow past a tight limit under concurrent
+    # query load, hence the explicit cap here.
+    command: ["postgres", "-c", "shared_buffers=128MB", "-c", "work_mem=8MB", "-c", "maintenance_work_mem=64MB"]
+    volumes:
+      - ./data/postgres:/var/lib/postgresql/data
+    networks:
+      database:
+        aliases:
+          - postgres
+    # Loopback-only: lets `npm test`/the migration script run from the host
+    # against the same Postgres the app uses, without exposing it on the LAN.
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-dnd_helper} -d ${POSTGRES_DB:-dnd_helper}"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    # Measured idle RSS ~44MB; capped well below the app so a runaway query
+    # can't starve it, plus the same OOM-kill priority as the app (see above).
+    mem_limit: ${POSTGRES_MEM_LIMIT:-512m}
+    mem_reservation: ${POSTGRES_MEM_RESERVATION:-128m}
+    cpus: ${POSTGRES_CPUS:-1.0}
+    oom_score_adj: ${POSTGRES_OOM_SCORE_ADJ:--500}
+
+networks:
+  database:

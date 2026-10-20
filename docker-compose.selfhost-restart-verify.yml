@@ -1,0 +1,45 @@
+# Self-host (one container, ROLE=all) restart-mid-recording verify profile
+# (ADR 0001 card 8) — NOT the live scenekiln/scenekiln-postgres containers;
+# its own names/ports/throwaway DB so a restart here never touches the
+# real site. Run standalone:
+#   docker compose -f docker-compose.selfhost-restart-verify.yml --env-file .env.selfhost-restart-verify up -d --build
+#   npx tsx scripts/verify-selfhost-restart.ts
+#   docker compose -f docker-compose.selfhost-restart-verify.yml --env-file .env.selfhost-restart-verify down -v
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      - POSTGRES_USER=scenekiln
+      - POSTGRES_PASSWORD=${SELFHOST_VERIFY_PG_PASSWORD}
+      - POSTGRES_DB=scenekiln
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U scenekiln -d scenekiln"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    ports:
+      - "127.0.0.1:9254:5432"
+    networks: [selfhost_verify]
+
+  scenekiln:
+    build: { context: . }
+    image: scenekiln:selfhost-restart-verify
+    container_name: scenekiln-selfhost-restart-verify
+    restart: unless-stopped
+    environment:
+      - TZ=Asia/Jerusalem
+      - DATABASE_URL=postgresql://scenekiln:${SELFHOST_VERIFY_PG_PASSWORD}@postgres:5432/scenekiln
+      - ROLE=all
+      - JOBS_BACKEND=inline
+      - STORAGE_DRIVER=disk
+      - RATE_LIMIT_BACKEND=memory
+      - PAID_CALLS_ENABLED=false
+      - PORT=9004
+    ports:
+      - "127.0.0.1:9204:9004"
+    depends_on:
+      postgres: { condition: service_healthy }
+    networks: [selfhost_verify]
+
+networks:
+  selfhost_verify:

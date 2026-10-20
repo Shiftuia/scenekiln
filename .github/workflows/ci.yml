@@ -1,0 +1,68 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@1d0ff469b7ec7b3cb9d8673fde0c81c44821de2a # v4.2.0
+        with:
+          node-version: "22"
+      # campaign-manager's reference-derivative path shells out to ffmpeg
+      # (src/campaign/campaign-manager.ts) when sharp isn't installed;
+      # ubuntu-latest doesn't ship it, so those tests fail without this.
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: npm ci
+      # strictness gate. `build` already typechecks the
+      # server, but not public-src (it emits via vite), so run both configs
+      # explicitly to keep the frontend under the same compiler options.
+      - run: npm run typecheck
+      # ESLint gate, type-aware for no-floating-promises /
+      # no-misused-promises / switch-exhaustiveness-check.
+      - run: npm run lint
+      - run: npm run build
+      # npm test/test:coverage raise their own Postgres+MinIO via
+      # testcontainers (scripts/test-containers.ts) — same request path as
+      # local dev, no GitHub Actions `services:` block needed. The Docker
+      # daemon on ubuntu-latest runners is already available for this.
+      # test:coverage runs the exact same suite as npm test, instrumented;
+      # coverage is report-only (never gates the build), so this single run
+      # replaces what used to be two full suite runs.
+      - run: npm run test:coverage | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Coverage by area
+        if: always()
+        run: |
+          if [ -f coverage/coverage-summary.json ]; then
+            echo "" >> "$GITHUB_STEP_SUMMARY"
+            node scripts/coverage-by-area.mjs >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Upload coverage HTML report
+        if: always()
+        uses: actions/upload-artifact@4cec3d8aa04e39d1a68397de0c4cd6fb9dce8ec1 # v4.6.1
+        with:
+          name: coverage-html
+          path: coverage/lcov-report/
+          if-no-files-found: ignore
+
+  responsive:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@1d0ff469b7ec7b3cb9d8673fde0c81c44821de2a # v4.2.0
+        with:
+          node-version: "22"
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      # heavy Playwright viewport sweep, kept out of the
+      # fast `test` job (its own container + 6-viewport browser run) so a
+      # transient layout regression doesn't block every PR's quick feedback.
+      - run: npm run test:responsive

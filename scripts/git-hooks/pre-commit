@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# core.hooksPath is repo-local for the pre-push hook below, which would
+# otherwise shadow the global gitleaks pre-commit hook from
+# ~/.git-hooks-global. Chain to it so secret scanning keeps running here too.
+set -euo pipefail
+global_hook="$HOME/.git-hooks-global/pre-commit"
+[[ -x "$global_hook" ]] && exec "$global_hook" "$@"
+exit 0

@@ -1,0 +1,26 @@
+node_modules
+dist/
+public/app/
+.worktrees/
+.env
+.env.multipod
+.env.selfhost-restart-verify
+*.log
+.git-gate-touched
+coverage/
+
+# home/Traefik overlay (see docker-compose.override.example.yml) — host-specific
+docker-compose.override.yml
+
+# campaign/session data — real content lives on the box, not in git
+data/campaigns/*
+!data/campaigns/.gitkeep
+data/current-campaign.json
+data/sessions/*
+!data/sessions/.gitkeep
+
+# admin-panel-mutated runtime settings — keep an .example checked in instead
+data/settings.json
+
+# Postgres data directory (bind mount, same pattern as umami/docker-compose.yml)
+data/postgres/

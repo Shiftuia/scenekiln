@@ -1,0 +1,3 @@
+# Running tests
+
+Run the full suite as `timeout --signal=TERM --kill-after=30s 30m npm test` in the foreground. Never background `npm test` with `&`, `nohup`, or output redirection followed by `&`; wait for it to finish. The wrapper starts one Postgres and one MinIO for the whole run and passes their endpoints to test-file processes. Postgres databases are cloned from a migrated template per test file; MinIO test keys must be unique per test so parallel files cannot collide. SIGTERM/SIGINT stop the child runner and containers, and testcontainers' Ryuk removes containers if their owner is killed outright. The scheduled maintenance reaper is a last-resort cleanup for abandoned test processes older than two hours.

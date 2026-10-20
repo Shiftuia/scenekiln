@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# Blocks `git push` to main when src/, public-src/ or prompts/ changed in the
+# push range but CHANGELOG.md didn't. Any other branch or change set is a
+# no-op. Escape hatch: put "[skip changelog]" in any commit message in range.
+set -euo pipefail
+
+zero="0000000000000000000000000000000000000000"
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+  [[ "$remote_ref" == "refs/heads/main" ]] || continue
+  [[ "$local_sha" == "$zero" ]] && continue  # branch deletion
+
+  if [[ "$remote_sha" == "$zero" ]]; then
+    # New branch push: nothing on the remote yet, diff against the merge-base
+    # with the already-known main tip instead of the whole history.
+    range_base=$(git merge-base "$local_sha" origin/main 2>/dev/null || echo "$local_sha")
+  else
+    range_base="$remote_sha"
+  fi
+
+  range="${range_base}..${local_sha}"
+
+  if git log "$range" --format=%B | grep -qiF '[skip changelog]'; then
+    continue
+  fi
+
+  if ! git diff --name-only "$range" -- src/ public-src/ prompts/ | grep -q .; then
+    continue
+  fi
+
+  if git diff --name-only "$range" -- CHANGELOG.md | grep -q .; then
+    continue
+  fi
+
+  echo "pre-push: src/, public-src/ or prompts/ changed in $range but CHANGELOG.md wasn't updated." >&2
+  echo "pre-push: add a line under '## [Unreleased]' in CHANGELOG.md, or add '[skip changelog]' to a commit message in this range if the change is genuinely not user-facing." >&2
+  exit 1
+done
+
+exit 0

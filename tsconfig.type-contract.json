@@ -1,0 +1,17 @@
+{
+  "//": "Frontend/backend type-contract gate (type-contract/contract.ts). Kept as its own project because contract.ts is the only place allowed to import BOTH src/types.ts and public-src/src/lib/types.ts — neither side's tsconfig may see the other tree. Wired into `npm run typecheck`, so it runs in CI.",
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "lib": ["ES2022", "DOM"],
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "esModuleInterop": true,
+    "forceConsistentCasingInFileNames": true,
+    "resolveJsonModule": true,
+    "types": ["node"]
+  },
+  "files": ["type-contract/contract.ts", "type-contract/helpers.ts"]
+}

@@ -1,0 +1,28 @@
+# Home-network deployment: adds Traefik routing on the external `proxy`
+# network. Copy to docker-compose.override.yml (gitignored, auto-loaded by
+# `docker compose up` alongside docker-compose.yml) and adjust the Host rule.
+# Not needed for a plain self-host — the base compose already publishes the
+# port directly.
+#
+# `scenekiln.home.arpa` is the hostname reserved for home networks
+# (RFC 8375); replace it with your own domain or mDNS name.
+services:
+  scenekiln:
+    ports: []
+    networks:
+      - proxy
+      - database
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.scenekiln.rule=Host(`scenekiln.home.arpa`)"
+      - "traefik.http.routers.scenekiln.entrypoints=web"
+      - "traefik.http.routers.scenekiln-secure.rule=Host(`scenekiln.home.arpa`)"
+      - "traefik.http.routers.scenekiln-secure.entrypoints=websecure"
+      - "traefik.http.routers.scenekiln-secure.tls=true"
+      - "traefik.http.services.scenekiln.loadbalancer.server.port=9004"
+      - "traefik.http.services.scenekiln.loadbalancer.healthcheck.path=/health"
+      - "traefik.http.services.scenekiln.loadbalancer.healthcheck.interval=30s"
+
+networks:
+  proxy:
+    external: true

@@ -1,0 +1,146 @@
+# Multipod verification profile (ADR 0001 card 8) — NOT used by self-host.
+# Exercises the real "N web pods + 1 worker pod behind a load balancer"
+# topology hosted will run: 2x web (JOBS_BACKEND=pgboss, RATE_LIMIT_BACKEND=db,
+# STORAGE_DRIVER=s3 so chunk.process is pod-portable per ADR §2 S15/card 6)
+# plus 1 worker pod, MinIO standing in for hosted's R2, and Traefik doing
+# plain round-robin with NO sticky sessions (ADR §7 step 8 names Traefik;
+# ADR §8 explicitly rejects session affinity as a substitute for statelessness
+# — Traefik's docker-provider load balancer has no sticky cookie unless one
+# is configured, so this just uses the default).
+#
+# Run standalone, never alongside the base docker-compose.yml (same image
+# name, disjoint services/network — merging them is pointless). Credentials
+# come from .env.multipod (gitignored, scripts/verify-multipod-chaos.ts
+# writes a throwaway one on each run — see its header comment):
+#   docker compose -f docker-compose.multipod.yml --env-file .env.multipod up -d --build
+#   npx tsx scripts/verify-multipod-chaos.ts
+#   docker compose -f docker-compose.multipod.yml --env-file .env.multipod down -v
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      - POSTGRES_USER=scenekiln
+      - POSTGRES_PASSWORD=${MULTIPOD_PG_PASSWORD}
+      - POSTGRES_DB=scenekiln
+    command: ["postgres", "-c", "shared_buffers=128MB", "-c", "work_mem=8MB"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U scenekiln -d scenekiln"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    # Loopback-only, same reasoning as the base compose: lets the chaos e2e
+    # script (scripts/verify-multipod-chaos.ts, run from the host) seed a
+    # campaign and assert row counts directly — not reachable off the host.
+    ports:
+      - "127.0.0.1:9154:5432"
+    networks: [multipod]
+
+  minio:
+    image: bitnamilegacy/minio:2025.7.23-debian-12-r5
+    environment:
+      - MINIO_ROOT_USER=minioadmin
+      - MINIO_ROOT_PASSWORD=${MULTIPOD_MINIO_PASSWORD}
+      - MINIO_DEFAULT_BUCKETS=scenekiln
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    networks: [multipod]
+
+  lb:
+    image: traefik:v3.1
+    command:
+      - "--providers.docker=true"
+      - "--providers.docker.exposedbydefault=false"
+      - "--entrypoints.web.address=:80"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    ports:
+      - "127.0.0.1:9104:80"
+    depends_on: [web-1, web-2]
+    networks: [multipod]
+
+  web-1:
+    build: { context: . }
+    image: scenekiln:multipod-verify
+    container_name: scenekiln-multipod-web-1
+    ports:
+      - "127.0.0.1:9114:9004"
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.scenekiln-multipod.rule=PathPrefix(`/`)"
+      - "traefik.http.services.scenekiln-multipod.loadbalancer.server.port=9004"
+      # No sticky session cookie (ADR §8 rejects affinity as a substitute
+      # for statelessness) — Traefik's default is already plain round-robin.
+    environment: &web-env
+      - TZ=Asia/Jerusalem
+      - DATABASE_URL=postgresql://scenekiln:${MULTIPOD_PG_PASSWORD}@postgres:5432/scenekiln
+      - ROLE=web
+      - JOBS_BACKEND=pgboss
+      - RATE_LIMIT_BACKEND=db
+      - STORAGE_DRIVER=s3
+      - S3_BUCKET=scenekiln
+      - S3_ENDPOINT=http://minio:9000
+      - S3_ACCESS_KEY_ID=minioadmin
+      - S3_SECRET_ACCESS_KEY=${MULTIPOD_MINIO_PASSWORD}
+      - S3_FORCE_PATH_STYLE=true
+      - PAID_CALLS_ENABLED=false
+      - PORT=9004
+      # Short window (ADR §4.3's fixed wall-clock bucketing) so each
+      # scenario naturally gets a fresh budget a few seconds apart instead
+      # of scenario 2's 10-chunk burst exhausting the quota for 3/4, while
+      # scenario 6's own rapid-fire 6 requests still land in one window and
+      # trip 429 — proving the DB-backed counter without hand-tuning order.
+      - RATE_LIMIT_SPEND_PER_IP=3
+      - RATE_LIMIT_WINDOW_MS=5000
+    depends_on:
+      postgres: { condition: service_healthy }
+      minio: { condition: service_healthy }
+    networks: [multipod]
+
+  web-2:
+    build: { context: . }
+    image: scenekiln:multipod-verify
+    container_name: scenekiln-multipod-web-2
+    ports:
+      - "127.0.0.1:9124:9004"
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.scenekiln-multipod.rule=PathPrefix(`/`)"
+      - "traefik.http.services.scenekiln-multipod.loadbalancer.server.port=9004"
+    environment: *web-env
+    depends_on:
+      postgres: { condition: service_healthy }
+      minio: { condition: service_healthy }
+    networks: [multipod]
+
+  worker:
+    build: { context: . }
+    image: scenekiln:multipod-verify
+    container_name: scenekiln-multipod-worker
+    # Mimics an orchestrator restarting a killed pod (card 8 scenario 3) —
+    # without this, `docker kill worker` would leave chunk.process jobs
+    # stuck in the queue forever instead of testing redelivery.
+    restart: on-failure
+    environment:
+      - TZ=Asia/Jerusalem
+      - DATABASE_URL=postgresql://scenekiln:${MULTIPOD_PG_PASSWORD}@postgres:5432/scenekiln
+      - ROLE=worker
+      - JOBS_BACKEND=pgboss
+      - RATE_LIMIT_BACKEND=db
+      - STORAGE_DRIVER=s3
+      - S3_BUCKET=scenekiln
+      - S3_ENDPOINT=http://minio:9000
+      - S3_ACCESS_KEY_ID=minioadmin
+      - S3_SECRET_ACCESS_KEY=${MULTIPOD_MINIO_PASSWORD}
+      - S3_FORCE_PATH_STYLE=true
+      - PAID_CALLS_ENABLED=false
+      - PORT=9004
+    depends_on:
+      postgres: { condition: service_healthy }
+      minio: { condition: service_healthy }
+    networks: [multipod]
+
+networks:
+  multipod:

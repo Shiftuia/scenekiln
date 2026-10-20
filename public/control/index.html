@@ -1,0 +1,1867 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Scenekiln — Atmosphere</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+<link rel="icon" href="/favicon.ico" sizes="any" />
+<style>
+  /* ===================================================================
+     Atmosphere control room.
+     Shell = 3 fixed rows: topbar / transport bar / workspace.
+     The workspace panes scroll INDEPENDENTLY; the document never does
+     above ~1240px width (releases to normal document scroll below that).
+     =================================================================== */
+  :root{
+    color-scheme:dark;
+    --ink:#f3eee5; --muted:#a9a39b; --dim:#847d74; --line:#312e2b;
+    --panel:#1b1a19; --panel-2:#24211e; --canvas:#100f0e;
+    --gold:#e1b765; --gold-ink:#20180a;
+    --green:#7bd39d; --red:#ff9893; --amber:#f2cc77; --blue:#9dc4ff;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0; overflow:hidden;
+    font:14px/1.45 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+    background:radial-gradient(ellipse at 78% -20%,#2e2618 0%,transparent 40%),var(--canvas);
+    color:var(--ink);
+  }
+  button,input,select,textarea{font:inherit}
+  .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0)}
+
+  /* ---------- primitives ---------- */
+  button{min-height:32px;padding:0 11px;border-radius:7px;
+    background:#2f2c28;border:1px solid #45403a;color:var(--ink);font-size:13px;font-weight:600;cursor:pointer;
+    transition:background .12s ease,border-color .12s ease,transform .1s ease}
+  button:hover:not(:disabled){background:#3c3730;border-color:#655d53;transform:translateY(-1px)}
+  button:disabled{opacity:.35;cursor:not-allowed}
+  button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+  .btn-primary{background:var(--gold);color:var(--gold-ink);border-color:var(--gold)}
+  .btn-primary:hover:not(:disabled){background:#eec87e;border-color:#eec87e}
+  .btn-danger{background:#5c2a2e;border-color:#7a3a3f;color:#ffd9d7}
+  .btn-danger:hover:not(:disabled){background:#71353a;border-color:#94454c}
+  .btn-sm{min-height:26px;padding:0 8px;font-size:12px;font-weight:600}
+  .btn-icon{min-height:26px;min-width:28px;padding:0 7px;font-size:12px}
+  select,input[type=text],input[type=number],textarea{
+    width:100%;border:1px solid #45403a;border-radius:6px;background:#141311;color:var(--ink);
+    padding:6px 9px;font-size:13px}
+  textarea{resize:vertical;line-height:1.5}
+  input[type=file]{font-size:12px;color:var(--muted)}
+  /* Inputs sized to their expected content (problem #5) */
+  input.w-xs{width:96px}  input.w-sm{width:180px}  input.w-md{width:260px}
+  textarea.t-short{min-height:52px}      /* 1–2 sentences */
+  textarea.t-tall{min-height:132px}      /* appearance card: 4–6 lines */
+  textarea.t-mid{min-height:76px}        /* character description: 2–3 lines */
+
+  .label{display:block;color:var(--muted);font-size:10px;font-weight:750;letter-spacing:.11em;text-transform:uppercase;margin:0 0 4px}
+  .row{display:flex;align-items:center;gap:8px}
+  .row.wrap{flex-wrap:wrap}
+  .grow{flex:1}
+  .hint{color:var(--dim);font-size:12px;line-height:1.4;margin:4px 0 0}
+  .mono{font-family:ui-monospace,"SFMono-Regular",Consolas,monospace}
+  .errors{color:var(--red)}
+
+  .badge{display:inline-flex;align-items:center;height:21px;padding:0 8px;border-radius:999px;
+    background:#34302c;color:#c9c3bc;font-size:11px;font-weight:750;letter-spacing:.04em}
+  .badge.ok,.badge.RECORDING,.badge.READY,.badge.COMPLETE{background:#183727;color:var(--green)}
+  .badge.work,.badge.TRANSCRIBING,.badge.ANALYZING,.badge.GENERATING,.badge.GENERATING_IMAGE,.badge.PROCESSING,.badge.PAUSED{background:#403416;color:var(--amber)}
+  .badge.bad,.badge.ERROR,.badge.FAILED{background:#482323;color:var(--red)}
+
+  /* ---------- info affordance: 1-line hint + "?" popover (problem #3) ---------- */
+  .info{position:relative;display:inline-flex;align-items:center;justify-content:center;
+    width:16px;height:16px;min-height:0;padding:0;margin-left:5px;vertical-align:-2px;
+    border-radius:50%;border:1px solid #5c554b;background:#2b2825;color:var(--muted);
+    font-size:10px;font-weight:800;cursor:help}
+  .info:hover,.info[aria-expanded=true]{border-color:var(--gold);color:var(--gold)}
+  /* Positioned via JS (position:fixed, clamped to viewport) so it can never
+     clip against a scrolling pane or the window edge — see positionTip(). */
+  .info .tip{display:none;position:fixed;width:330px;max-width:min(330px,92vw);padding:9px 11px;
+    border:1px solid #564e3c;border-radius:8px;background:#211f1c;box-shadow:0 14px 34px rgba(0,0,0,.6);
+    color:var(--muted);font-size:12px;font-weight:400;line-height:1.5;letter-spacing:0;
+    text-align:left;text-transform:none;white-space:normal;z-index:200;cursor:auto}
+  .info .tip strong{color:var(--ink);font-weight:650}
+  .info[aria-expanded=true] .tip{display:block}
+
+  /* ---------- shell ---------- */
+  .shell{display:grid;grid-template-rows:auto auto minmax(0,1fr);height:100vh}
+
+  .topbar{display:flex;align-items:center;gap:14px;padding:8px 16px;
+    border-bottom:1px solid var(--line);background:rgba(17,16,15,.95)}
+  .brand{display:flex;align-items:center;gap:9px}
+  .brand-mark{display:grid;place-items:center;width:27px;height:27px;border:1px solid #725e30;
+    border-radius:7px;background:#292113;color:var(--gold);font:13px ui-monospace,monospace}
+  .brand h1{margin:0;font:500 17px/1.1 Georgia,"Times New Roman",serif}
+  .brand .sub{color:var(--dim);font-size:11px}
+  .ctx{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .ctx select{width:auto;min-width:210px;max-width:300px}
+  .conn{display:inline-flex;align-items:center;gap:5px;color:var(--muted);font-size:12px;white-space:nowrap}
+  .conn .dot{width:7px;height:7px;border-radius:50%;background:var(--green)}
+  .conn.stale{color:var(--amber)} .conn.stale .dot{background:var(--amber)}
+  .conn.down{color:var(--red)} .conn.down .dot{background:var(--red)}
+
+  /* ---------- transport bar: everything needed mid-session, always visible ---------- */
+  .transport{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;align-items:center;gap:14px;
+    padding:9px 16px;border-bottom:1px solid var(--line);
+    background:linear-gradient(180deg,#221f1b,#191817)}
+  .transport-group{display:flex;align-items:center;gap:7px;flex-shrink:0}
+  #recordBtn{min-height:38px;padding:0 18px;font-size:14px}
+  #recordBtn.is-recording{background:transparent;color:var(--red);border-color:var(--red)}
+  #pauseBtn{background:#3b3116;border-color:#5c4a1f;color:var(--amber)}
+  #pauseBtn.is-paused{border-color:var(--amber);background:#4a3c1b}
+  #stopBtn{background:#4d2628;border-color:#6d383a}
+  #cutBtn{background:#22364c;border-color:#33506f}
+  .vr{width:1px;height:30px;background:var(--line)}
+  .meter{display:flex;align-items:center;gap:8px;min-width:0;color:var(--muted);font-size:12px;white-space:nowrap}
+  .level-bar{flex:1 1 60px;min-width:40px;max-width:150px;height:11px;border:1px solid #3a3631;border-radius:6px;background:#141311;overflow:hidden}
+  .level-fill{height:100%;width:0;background:var(--green);transition:width .09s linear}
+  .rec-dot{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:750;color:var(--dim);white-space:nowrap}
+  .rec-dot.live{color:var(--red);animation:pulse 1.1s ease-in-out infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+  .stats{display:flex;align-items:center;gap:18px}
+  .stat{display:flex;flex-direction:column;gap:1px;line-height:1.15}
+  .stat .k{color:#948c82;font-size:9.5px;font-weight:750;letter-spacing:.11em;text-transform:uppercase}
+  .stat .v{font-size:13px;font-weight:650}
+  .failure-flag{display:none;align-items:center;gap:5px;font-size:11px;font-weight:750;color:var(--red);white-space:nowrap}
+  .failure-flag.visible{display:inline-flex}
+  /* Party quick-view — "who is configured right now", clickable to jump to that tab */
+  .party{display:flex;align-items:center;gap:6px}
+  .party-chip{display:flex;align-items:center;gap:6px;height:30px;padding:0 9px 0 4px;
+    border:1px solid #45403a;border-radius:999px;background:#26231f;cursor:pointer;font-size:12px;font-weight:600}
+  .party-chip:hover{border-color:var(--gold)}
+  .party-chip img,.party-chip .ph{width:22px;height:22px;border-radius:50%;object-fit:cover;background:#141311;
+    border:1px solid #4a443d;display:grid;place-items:center;font-size:10px;color:var(--dim)}
+  .party-chip span:not(.warn):not(.ph){max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .party-chip .warn{color:var(--amber);font-size:11px}
+  @media (max-width:1360px){ .stats .stat.opt{display:none} .party-chip span:not(.warn):not(.ph){max-width:86px} }
+
+  /* ---------- workspace ---------- */
+  .workspace{display:grid;grid-template-columns:minmax(288px,.8fr) minmax(470px,1.52fr) minmax(288px,.78fr);
+    gap:10px;min-height:0;padding:10px 16px 12px}
+  .pane{display:flex;flex-direction:column;min-width:0;min-height:0;
+    border:1px solid var(--line);border-radius:10px;background:var(--panel);overflow:hidden}
+  .pane-head{display:flex;align-items:center;gap:8px;padding:8px 11px;border-bottom:1px solid var(--line);
+    background:var(--panel-2);flex:0 0 auto}
+  .pane-head h2{margin:0;color:var(--muted);font-size:10px;font-weight:750;letter-spacing:.12em;text-transform:uppercase}
+  .pane-body{flex:1;min-height:0;overflow:auto;padding:11px;scrollbar-color:#4c463f transparent}
+  .pane-body::-webkit-scrollbar{width:8px}
+  .pane-body::-webkit-scrollbar-thumb{background:#4c453c;border-radius:8px}
+  .block{margin:0 0 13px} .block:last-child{margin-bottom:0}
+  .box{border:1px solid var(--line);border-radius:8px;background:rgba(0,0,0,.18);padding:9px 10px}
+  pre.text{white-space:pre-wrap;word-break:break-word;margin:0;font:12px/1.55 ui-monospace,monospace;color:#d6d0c8}
+  .empty{color:var(--dim);font-size:12px}
+
+  details.fold{border:1px solid var(--line);border-radius:8px;background:rgba(0,0,0,.14);margin-bottom:8px}
+  details.fold>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;
+    padding:7px 10px;cursor:pointer;color:var(--muted);font-size:10px;font-weight:750;letter-spacing:.11em;text-transform:uppercase}
+  details.fold>summary::-webkit-details-marker{display:none}
+  details.fold>summary::after{content:'+';color:var(--gold);font-size:15px}
+  details.fold[open]>summary::after{content:'–'}
+  details.fold .fold-body{padding:10px;border-top:1px solid var(--line)}
+
+  /* ---------- tabs (character configurator, problem #4) ---------- */
+  .tabs{display:flex;gap:3px;padding:3px;border:1px solid var(--line);border-radius:8px;background:#181716}
+  .tabs button{flex:1;min-height:28px;white-space:nowrap;border:1px solid transparent;background:transparent;
+    color:var(--muted);font-size:12px;font-weight:650}
+  .tabs button[aria-selected=true]{background:#3a352e;border-color:#544c41;color:var(--ink)}
+  .char-tabs{display:flex;gap:4px;align-items:center;flex-wrap:wrap;margin:0 0 10px;
+    padding-bottom:8px;border-bottom:1px solid var(--line)}
+  .char-tab{display:inline-flex;align-items:center;gap:7px;min-height:34px;padding:0 11px 0 5px;
+    border-radius:8px 8px 0 0;border:1px solid #423d37;border-bottom:2px solid transparent;
+    background:#232120;color:var(--muted);font-size:13px;font-weight:600}
+  .char-tab:hover{color:var(--ink);border-color:#5b544a}
+  .char-tab img,.char-tab .ph{width:24px;height:24px;border-radius:6px;object-fit:cover;background:#141311;
+    border:1px solid #4a443d;display:grid;place-items:center;font-size:9px;color:var(--dim)}
+  .char-tab[aria-selected=true]{background:#3a3220;color:var(--ink);border-color:#7c6636;border-bottom-color:var(--gold)}
+  .char-tab .tag{font-size:9px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;
+    padding:1px 5px;border-radius:4px;background:rgba(0,0,0,.35);color:var(--muted)}
+  .char-tab .tag.dirty{color:var(--amber)}
+  .char-tab .tag.ref{color:var(--green)}
+  .tabpanel[hidden]{display:none}
+
+  .field{margin:0 0 11px}
+  .field>.label{display:flex;align-items:center}
+  .grid-3{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.8fr) minmax(0,1.5fr);gap:7px}
+  .ref-block{display:grid;grid-template-columns:78px 1fr;gap:11px;align-items:start}
+  .ref-thumb{width:78px;height:78px;border-radius:7px;object-fit:cover;border:1px solid #514a42;background:#141311;
+    display:grid;place-items:center;color:var(--dim);font-size:10px;text-align:center}
+  .ref-state{margin-top:7px;padding:6px 9px;border-left:2px solid #51452e;border-radius:0 6px 6px 0;
+    background:rgba(0,0,0,.2);color:var(--muted);font-size:12px;line-height:1.45}
+  .ref-state strong{color:var(--ink)}
+  .ref-state.off{border-left-color:#6b3739}
+  .editor-actions{display:flex;align-items:center;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+
+  /* ---------- sessions: compact rows, not a wide table (problem #6) ---------- */
+  .sess{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;
+    padding:8px 9px;border:1px solid var(--line);border-radius:8px;background:rgba(0,0,0,.16);margin-bottom:6px}
+  .sess.active{border-color:#7c6636;background:#2e2717}
+  .sess .nm{font-size:13px;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+  .sess .meta{color:var(--dim);font-size:11px;display:flex;gap:8px;flex-wrap:wrap;min-width:0}
+  .sess .acts{display:flex;gap:4px;align-items:center;margin-top:2px}
+  .sess .acts .grow{flex:1}
+  .sess .acts button{opacity:.8}
+  .sess:hover .acts button{opacity:1}
+  .chunk-list{display:flex;flex-wrap:wrap;gap:5px}
+  .chunk-pill{font:11px ui-monospace,monospace;min-height:24px;padding:0 7px;border-radius:5px;
+    background:#2f2c28;color:#c6c0ba;border:1px solid transparent;cursor:pointer}
+  .chunk-pill.DONE{background:#1c3829;color:var(--green)}
+  .chunk-pill.FAILED{background:#4a2526;color:var(--red)}
+  .chunk-pill:disabled{cursor:progress}
+
+  .mock-flag{margin-left:auto;color:var(--dim);font-size:11px}
+
+  dialog{width:min(520px,calc(100% - 32px));border:1px solid #55483a;border-radius:11px;
+    background:#24211e;color:var(--ink);padding:20px;box-shadow:0 24px 70px #000b}
+  dialog::backdrop{background:#000c}
+  dialog h3{margin:0 0 10px;font:600 16px/1.2 ui-sans-serif,system-ui}
+
+  /* ---------- responsive fallbacks ---------- */
+  @media (max-width:1240px){
+    body{overflow:auto}
+    .shell{height:auto;min-height:100vh}
+    .workspace{grid-template-columns:1fr 1fr}
+    .pane{max-height:none}
+    .pane-body{overflow:visible}
+    .sessions-pane{grid-column:1/-1}
+  }
+  @media (max-width:820px){
+    .workspace{grid-template-columns:1fr}
+    .transport{grid-template-columns:1fr;gap:9px}
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+
+  <!-- ============ ROW 1: identity + context (campaign, display, connection) ============ -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">d20</div>
+      <div><h1>Atmosphere</h1><div class="sub">Campaign control room</div></div>
+    </div>
+
+    <div class="ctx">
+      <label class="sr-only" for="campaignSelect">Active campaign</label>
+      <select id="campaignSelect" title="Active campaign"></select>
+      <button class="btn-sm" id="newCampaignBtn" title="Create a new campaign">+ Campaign</button>
+      <div class="row" id="newCampaignFields" style="display:none">
+        <input type="text" id="newCampaignName" class="w-sm" placeholder="Campaign name" />
+        <button class="btn-sm btn-primary" id="createCampaignBtn">Create</button>
+        <button class="btn-sm" id="cancelNewCampaignBtn">Cancel</button>
+      </div>
+    </div>
+
+    <div class="grow"></div>
+
+    <span class="conn" id="connIndicator"><span class="dot"></span><span id="connText">Connecting…</span></span>
+    <span class="badge" id="topStatus">LOCAL</span>
+    <div class="vr"></div>
+    <button class="btn-sm" id="pictureBtn">Open display ↗</button>
+    <button class="btn-sm" id="copyDisplayLinkBtn" title="Copy the per-session TV link">Copy link</button>
+  </header>
+
+  <!-- ============ ROW 2: transport — every live control, always on screen ============ -->
+  <section class="transport" aria-label="Recording transport">
+    <div class="transport-group">
+      <button class="btn-primary" id="recordBtn">● Record</button>
+      <button id="pauseBtn">Pause</button>
+      <button id="stopBtn">Stop</button>
+      <button id="cutBtn">Cut chunk
+        <span class="info" tabindex="0" role="button" aria-expanded="false">?
+          <span class="tip"><strong>Cut chunk</strong> submits the audio recorded so far for processing and keeps recording — it does not stop or discard anything. <strong>Pause</strong> freezes the mic without submitting; Resume continues the same chunk.</span>
+        </span>
+      </button>
+      <span class="badge" id="sessionBadge">STOPPED</span>
+      <span class="failure-flag" id="failureFlag" role="status">⚠ <span id="failureFlagText"></span></span>
+    </div>
+
+    <div class="vr"></div>
+
+    <div class="meter">
+      <span class="rec-dot" id="recIndicator">○ Not recording</span>
+      <div class="level-bar" role="meter" aria-label="Mic level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="micLevelBar">
+        <div class="level-fill" id="micLevelFill"></div>
+      </div>
+      <span id="micLevelStatus">Mic off</span>
+      <span class="stats" style="margin-left:6px">
+        <span class="stat"><span class="k">Chunk</span><span class="v mono" id="chunkTimer">00:00 / 10:00</span></span>
+        <span class="stat opt"><span class="k">Last</span><span class="v mono" id="lastChunk">—</span></span>
+        <span class="stat"><span class="k">Image</span><span class="badge" id="imageBadge">IDLE</span></span>
+      </span>
+    </div>
+
+    <!-- Current-character quick view: who the image model knows about, at a glance -->
+    <div class="party" id="partyStrip" aria-label="Party quick view"></div>
+  </section>
+
+  <!-- ============ ROW 3: three independently scrolling panes ============ -->
+  <main class="workspace">
+
+    <!-- ---------- LEFT: what is happening right now ---------- -->
+    <section class="pane" aria-label="Live session">
+      <div class="pane-head">
+        <h2>Live</h2>
+        <span class="empty mono" id="sessionIdLabel"></span>
+      </div>
+      <div class="pane-body">
+        <span id="statusAnnouncer" class="sr-only" role="status" aria-live="polite"></span>
+        <p id="sessionFeedback" class="hint" role="status" aria-live="polite" style="min-height:16px;color:var(--green)"></p>
+        <div class="empty" id="processingNote" style="display:none"></div>
+        <div class="empty errors" id="stallNote" style="display:none" role="status" aria-live="polite"></div>
+        <div class="empty errors" id="pausedNote" style="display:none"></div>
+        <div class="empty errors" id="campaignMismatchWarning" style="display:none"></div>
+        <div class="row" id="uploadQueueRow" style="display:none">
+          <span id="uploadStatus" class="hint"></span>
+          <button class="btn-sm" id="retryUploadsBtn" style="display:none">Retry uploads</button>
+        </div>
+
+        <div class="block">
+          <div class="label">Current scene</div>
+          <img id="currentSceneThumb" alt="Current scene" style="display:none;width:100%;max-height:150px;object-fit:cover;border-radius:8px;border:1px solid #4a443d;margin-bottom:7px" />
+          <div class="box"><pre class="text" id="currentScene">—</pre></div>
+        </div>
+
+        <div class="block">
+          <div class="label">Chunks
+            <span class="info" tabindex="0" role="button" aria-expanded="false">?
+              <span class="tip">One pill per recorded segment. Click a pill to read its transcript and analysis. A chunk being <strong>DONE</strong> does not always mean a new picture was generated. A red pill can be clicked to retry it.</span>
+            </span>
+          </div>
+          <div class="chunk-list" id="chunkList"></div>
+          <div class="empty" id="chunkDetailEmpty" style="margin-top:6px">Click a chunk to see its transcript and analysis.</div>
+          <div class="box" id="chunkDetailWrap" style="display:none;margin-top:6px"><pre class="text" id="chunkDetail"></pre></div>
+        </div>
+
+        <details class="fold" id="activeSessionMetaCard" style="display:none">
+          <summary>Active session details</summary>
+          <div class="fold-body">
+            <div class="field">
+              <label class="label" for="activeSessionName">Name</label>
+              <input type="text" id="activeSessionName" />
+            </div>
+            <div class="field">
+              <label class="label" for="activeSessionDescription">Opening context
+                <span class="info" tabindex="0" role="button" aria-expanded="false">?
+                  <span class="tip">Seeds the <strong>very first</strong> segment's scene only. Once a real scene exists (after the first chunk) editing this has no effect — it is not a live instruction.</span>
+                </span>
+              </label>
+              <textarea id="activeSessionDescription" class="t-short"></textarea>
+            </div>
+            <button class="btn-sm" id="saveActiveSessionMetaBtn">Save changes</button>
+          </div>
+        </details>
+
+        <details class="fold"><summary>Last summary</summary>
+          <div class="fold-body"><pre class="text" id="lastSummary">—</pre></div>
+        </details>
+        <details class="fold" id="errorsCard" style="display:none"><summary style="color:var(--red)">Errors <span id="errorCount"></span></summary>
+          <div class="fold-body"><pre class="text" id="errorsBox">None.</pre></div>
+        </details>
+        <details class="fold"><summary>Activity log <span id="logCount"></span></summary>
+          <div class="fold-body"><div id="logBox" style="max-height:190px;overflow:auto;display:flex;flex-direction:column-reverse;gap:3px"></div></div>
+        </details>
+
+        <div class="empty" id="tabLifetimeNote" style="margin-top:8px;display:none">Keep this tab open while recording — closing or sleeping the device can lose audio that has not uploaded yet. Stop always submits the final segment first.</div>
+      </div>
+    </section>
+
+    <!-- ---------- MIDDLE: configuration, split into 3 top-level tabs ---------- -->
+    <section class="pane" aria-label="Campaign configuration">
+      <div class="pane-head">
+        <h2>Campaign</h2>
+        <div class="tabs grow" role="tablist" aria-label="Configuration area" id="sectionTabs" style="max-width:390px;margin-left:8px">
+          <button role="tab" aria-selected="true"  data-panel="panelChars">Characters</button>
+          <button role="tab" aria-selected="false" data-panel="panelLook">Look &amp; references</button>
+          <button role="tab" aria-selected="false" data-panel="panelSettings">Models</button>
+        </div>
+      </div>
+      <div class="pane-body">
+
+        <!-- ===== Tab 1: characters ===== -->
+        <div class="tabpanel" id="panelChars" role="tabpanel">
+          <div class="hint" style="margin:0 0 9px">Appearance only — how the party <em>looks</em> for scene analysis and generated images.
+            <span class="info" tabindex="0" role="button" aria-expanded="false">?
+              <span class="tip">Presence in a scene is inferred from the narration, not from this list. This is independent from the playable character sheets in <strong>Characters</strong> (<code>/characters</code>).</span>
+            </span>
+          </div>
+
+          <div class="char-tabs" id="charTabs" role="tablist" aria-label="Character to edit"></div>
+          <div id="charEditor" role="tabpanel"></div>
+
+          <details class="fold" style="margin-top:12px"><summary>Add a character</summary>
+            <div class="fold-body">
+              <div class="grid-3">
+                <input type="text" id="newCharName" placeholder="Name" aria-label="Name" />
+                <input type="text" id="newCharPlayerName" placeholder="Player (real name)" aria-label="Player" />
+                <input type="text" id="newCharDescription" placeholder="Description (appearance, role, personality)" aria-label="Description" />
+              </div>
+              <button class="btn-sm btn-primary" id="addCharBtn" style="margin-top:8px">Add character</button>
+            </div>
+          </details>
+
+          <span class="hint" id="charactersFeedback" role="status" aria-live="polite"></span>
+        </div>
+
+        <!-- ===== Tab 2: style prompt, campaign photo, reference mode, GM ===== -->
+        <div class="tabpanel" id="panelLook" role="tabpanel" hidden>
+          <div class="field">
+            <label class="label" for="gameMasterName">Game Master</label>
+            <div class="row"><input type="text" id="gameMasterName" class="w-md" placeholder="Optional real name" />
+              <button class="btn-sm" id="saveGameMasterBtn">Save</button></div>
+          </div>
+
+          <div class="field">
+            <label class="label" for="stylePromptInput">Style prompt
+              <span class="info" tabindex="0" role="button" aria-expanded="false">?
+                <span class="tip">Opens <strong>every</strong> generated image prompt. Positive statements only — the image model has no negative prompt, so “no CGI” tends to add CGI.</span>
+              </span>
+            </label>
+            <p class="hint" style="margin:0 0 5px">Sets the look of every generated image.</p>
+            <textarea id="stylePromptInput" class="t-tall" placeholder="Photorealistic live-action fantasy film still…"></textarea>
+            <div class="row" style="margin-top:7px"><button class="btn-sm" id="saveStylePromptBtn">Save style prompt</button>
+              <span class="hint" id="stylePromptStatus" role="status" aria-live="polite"></span></div>
+          </div>
+
+          <div class="field">
+            <label><input type="checkbox" id="allowBloodInput" /> <strong>Blood in scenes</strong></label>
+            <p class="hint" style="margin:5px 0 0">Blood on weapons and armor, wounds, pools of blood. No dismemberment or gore.</p>
+          </div>
+
+          <div class="field">
+            <div class="label">Campaign photo
+              <span class="info" tabindex="0" role="button" aria-expanded="false">?
+                <span class="tip">Required for session readiness and display. Scene generation uses character descriptions and optional personal references. JPEG/PNG/WebP, max 5&nbsp;MB.</span>
+              </span>
+            </div>
+            <p class="hint" style="margin:0 0 6px">Required for session readiness and display.</p>
+            <div class="row wrap">
+              <img id="campaignPhotoThumb" alt="Campaign photo" style="display:none;width:132px;height:84px;object-fit:cover;border-radius:7px;border:1px solid #514a42" />
+              <div>
+                <input type="file" id="campaignPhotoInput" accept="image/jpeg,image/png,image/webp" aria-label="Upload campaign photo" />
+                <div class="row" style="margin-top:6px">
+                  <button class="btn-sm btn-danger" id="clearCampaignPhotoBtn">Clear photo</button>
+                </div>
+              </div>
+            </div>
+            <span class="hint" id="campaignPhotoStatus" role="status" aria-live="polite"></span>
+            <span class="empty" id="campaignPhotoEmptyLabel" style="display:none">No campaign photo uploaded.</span>
+          </div>
+
+
+        </div>
+
+        <!-- ===== Tab 3: models & recording settings ===== -->
+        <div class="tabpanel" id="panelSettings" role="tabpanel" hidden>
+          <p class="hint" style="margin:0 0 10px">Model changes apply on the next call — possibly mid-chunk, not only on a new session.</p>
+
+          <div class="field"><label class="label" for="settingLlmModel">Analyst model <span id="llmProviderLabel" class="empty" style="text-transform:none;letter-spacing:0"></span>
+            <span class="info" tabindex="0" role="button" aria-expanded="false">?<span class="tip">Reads the transcript, updates the scene state, and decides whether a new image is needed.</span></span></label>
+            <input type="text" id="settingLlmModel" /></div>
+
+          <div class="field"><label class="label" for="settingPromptWriterModel">Prompt-writer model <span id="promptWriterProviderLabel" class="empty" style="text-transform:none;letter-spacing:0"></span>
+            <span class="info" tabindex="0" role="button" aria-expanded="false">?<span class="tip">Turns the scene state into the image's visual direction. Never sees the transcript. Same provider as the analyst.</span></span></label>
+            <input type="text" id="settingPromptWriterModel" /></div>
+
+          <div class="field"><label class="label" for="settingTranscriptionModel">Transcription model <span id="transcriptionProviderLabel" class="empty" style="text-transform:none;letter-spacing:0"></span></label>
+            <input type="text" id="settingTranscriptionModel" /></div>
+
+          <div class="field"><label class="label" for="settingImageModel">Image model</label>
+            <input type="text" id="settingImageModel" /></div>
+
+          <div class="row wrap" style="gap:16px">
+            <div class="field" style="margin:0">
+              <label class="label" for="settingChunkDuration">Chunk length (s)
+                <span class="info" tabindex="0" role="button" aria-expanded="false">?<span class="tip">15–3600. Shorter = faster feedback, more requests. Only applies to sessions started after saving; <strong>Continue</strong> keeps the session's own saved interval.</span></span></label>
+              <input type="number" id="settingChunkDuration" class="w-xs" min="15" max="3600" />
+            </div>
+            <div class="field" style="margin:0">
+              <label class="label" for="settingMaxMinutesWithoutImage">Max min. w/o image
+                <span class="info" tabindex="0" role="button" aria-expanded="false">?<span class="tip">5–240. Once the TV has shown the same picture this long, the analyst lowers its bar and asks for a “same location, new moment” image if anything visually distinct happened.</span></span></label>
+              <input type="number" id="settingMaxMinutesWithoutImage" class="w-xs" min="5" max="240" />
+            </div>
+            <div class="field" style="margin:0">
+              <label class="label" for="settingMinChunkSeconds">Min chunk (s)
+                <span class="info" tabindex="0" role="button" aria-expanded="false">?<span class="tip">0–120 (0 disables the pre-check). Shorter or silent chunks are marked done as “skipped: silent/too short” with no transcription call.</span></span></label>
+              <input type="number" id="settingMinChunkSeconds" class="w-xs" min="0" max="120" />
+            </div>
+          </div>
+          <p class="empty" id="activeSessionChunkLength" style="display:none"></p>
+          <div class="row" style="margin-top:11px"><button class="btn-sm btn-primary" id="saveSettingsBtn">Save settings</button>
+            <span class="hint" id="settingsSavedStatus" role="status" aria-live="polite"></span></div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ---------- RIGHT: sessions + inspector ---------- -->
+    <section class="pane sessions-pane" aria-label="Sessions">
+      <div class="pane-head">
+        <h2>Sessions</h2>
+        <span class="empty" id="sessionCount"></span>
+        <div class="grow"></div>
+        <button class="btn-sm btn-primary" id="newSessionBtn">+ New session</button>
+      </div>
+      <div class="pane-body">
+        <div id="visualReadiness" class="box block" role="status" aria-live="polite">Checking campaign readiness…</div>
+        <button class="btn-sm" id="retryVisualsBtn" hidden>Retry now</button>
+        <button class="btn-sm" id="readinessPhotoBtn" hidden>Upload required campaign photo</button>
+        <div id="newSessionFields" class="box block" style="display:none">
+          <div class="field">
+            <label class="label" for="newSessionName">Session name (optional)</label>
+            <input type="text" id="newSessionName" placeholder="Session 4 — Into the Mines" />
+          </div>
+          <div class="field">
+            <label class="label" for="newSessionDescription">Opening context (optional)
+              <span class="info" tabindex="0" role="button" aria-expanded="false">?
+                <span class="tip">One-time seed for the very first segment's scene. It will not influence later segments once a real scene exists.</span></span>
+            </label>
+            <textarea id="newSessionDescription" class="t-short" placeholder="The party emerges from the cave, exhausted…"></textarea>
+          </div>
+          <div class="row"><button class="btn-sm btn-primary" id="createSessionBtn">Create session</button>
+            <button class="btn-sm" id="cancelNewSessionBtn">Cancel</button></div>
+        </div>
+
+        <div id="sessionList"></div>
+        <div class="empty" id="sessionsEmpty" style="display:none">No past sessions yet.</div>
+
+        <div id="inspectorCard" style="display:none;margin-top:12px">
+          <div class="label">Session inspector <span class="empty" id="inspectorSessionLabel" style="text-transform:none;letter-spacing:0"></span></div>
+          <p class="hint" style="margin:0 0 6px">Read-only — does not change the active session.</p>
+          <div class="chunk-list" id="inspectorChunkList"></div>
+          <div class="empty" id="inspectorChunkDetailEmpty" style="margin-top:6px">Click a chunk to view its transcript, analysis, and image.</div>
+          <div class="box" id="inspectorDetailWrap" style="display:none;margin-top:6px"><pre class="text" id="inspectorChunkDetail"></pre></div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<dialog id="deleteSessionDialog" aria-labelledby="deleteSessionTitle" aria-describedby="deleteSessionWarning">
+  <h3 id="deleteSessionTitle">Delete session?</h3>
+  <p id="deleteSessionLabel" class="hint"></p>
+  <p id="deleteSessionWarning" class="hint">This permanently deletes this session and all its pictures, audio, transcripts, and analysis. Your campaign and other sessions remain.</p>
+  <label class="label" for="deleteSessionInput">Type <strong>delete</strong> to confirm</label>
+  <input id="deleteSessionInput" type="text" autocomplete="off" spellcheck="false" />
+  <p id="deleteSessionError" class="errors hint" role="alert"></p>
+  <div class="row" style="margin-top:14px">
+    <button id="cancelSessionDelete">Cancel</button>
+    <div class="grow"></div>
+    <button id="confirmSessionDelete" class="btn-danger" disabled>Delete session</button>
+  </div>
+</dialog>
+
+<script src="/atmosphere/session-delete.js"></script>
+<script>
+/* =====================================================================
+   Atmosphere control room — live wiring.
+   Every GET/POST/PUT/PATCH/DELETE below hits the real Scenekiln API;
+   this replaces the old wide-table/stacked-column control page with the
+   same backend contract (no new endpoints, no data-format changes).
+   ===================================================================== */
+const $  = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+let currentCampaignId = null;
+let currentCampaign = null;
+let allCampaigns = [];
+let isRecording = false;
+let latestState = null;
+let recordingStarting = false;
+let recordingSession = null;
+let startingNewSession = false;
+let selectedCharacterId = null;
+const charDrafts = new Map(); // characterId -> editable source fields
+
+/* ---------- "?" popovers: hover + click/Enter, anchor-clamped to viewport ---------- */
+function positionTip(info){
+  const tip = info.querySelector('.tip');
+  if (!tip) return;
+  tip.style.left = '0px'; tip.style.top = '0px';
+  const rect = info.getBoundingClientRect();
+  const margin = 8;
+  const w = tip.offsetWidth || 330;
+  const h = tip.offsetHeight || 60;
+  let left = rect.left + rect.width / 2 - w / 2;
+  left = Math.max(margin, Math.min(left, window.innerWidth - margin - w));
+  let top = rect.bottom + 6;
+  if (top + h > window.innerHeight - margin) top = Math.max(margin, rect.top - h - 6);
+  tip.style.left = left + 'px';
+  tip.style.top = top + 'px';
+}
+function openInfo(info){
+  document.querySelectorAll('.info[aria-expanded=true]').forEach(el => { if (el !== info) el.setAttribute('aria-expanded', 'false'); });
+  info.setAttribute('aria-expanded', 'true');
+  positionTip(info);
+}
+function closeInfo(info){ info.setAttribute('aria-expanded', 'false'); }
+document.addEventListener('mouseover', (e) => { const info = e.target.closest('.info'); if (info) openInfo(info); });
+document.addEventListener('mouseout', (e) => {
+  const info = e.target.closest('.info');
+  if (info && !info.contains(e.relatedTarget)) closeInfo(info);
+});
+document.addEventListener('click', (e) => {
+  const info = e.target.closest('.info');
+  if (info) { e.preventDefault(); e.stopPropagation(); }   // never fire the button the "?" sits inside
+  if (info && !e.target.closest('.tip')) {
+    if (info.getAttribute('aria-expanded') === 'true') closeInfo(info); else openInfo(info);
+  }
+}, true);   // capture phase: the "?" must swallow the click before the button it sits inside sees it
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') document.querySelectorAll('.info[aria-expanded=true]').forEach(el => closeInfo(el));
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('info')) { e.preventDefault(); e.target.click(); }
+});
+window.addEventListener('resize', () => { document.querySelectorAll('.info[aria-expanded=true]').forEach(el => positionTip(el)); });
+window.addEventListener('scroll', () => { document.querySelectorAll('.info[aria-expanded=true]').forEach(el => positionTip(el)); }, true);
+
+/* ---------- top-level section tabs ---------- */
+$('sectionTabs').addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-panel]'); if (!btn) return;
+  for (const b of $('sectionTabs').querySelectorAll('button')) {
+    const on = b === btn;
+    b.setAttribute('aria-selected', on ? 'true' : 'false');
+    $(b.dataset.panel).hidden = !on;
+  }
+});
+function openSection(panelId){
+  const btn = $('sectionTabs').querySelector(`button[data-panel=${panelId}]`);
+  if (btn) btn.click();
+}
+
+/* ---------- generic request helpers ---------- */
+function call(url, body) {
+  const opts = { method: 'POST' };
+  if (body !== undefined) {
+    opts.headers = { 'Content-Type': 'application/json' };
+    opts.body = JSON.stringify(body);
+  }
+  return fetch(url, opts).then(r => r.json()).then(res => {
+    if (res && res.ok === false) alert('Error: ' + res.error);
+    return res;
+  });
+}
+function methodJson(method, url, body) {
+  return fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+    .then(async (r) => {
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok || data.ok === false) throw new Error(data.error || `Request failed (${r.status})`);
+      return data;
+    });
+}
+function patchJson(url, body) { return methodJson('PATCH', url, body); }
+function putJson(url, body) {
+  return fetch(url, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+    .then(async r => {
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok || data.ok === false) throw new Error(data.error || `Request failed (${r.status})`);
+      return data;
+    });
+}
+function deleteJson(url) {
+  return fetch(url, { method: 'DELETE' })
+    .then(async r => {
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok || data.ok === false) throw new Error(data.error || `Request failed (${r.status})`);
+      return data;
+    });
+}
+function getJson(path) {
+  return fetch(path, { headers: { Accept: 'application/json' } }).then(async r => {
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(data.error || `${path} → ${r.status}`);
+    return data;
+  });
+}
+
+/* ---------- display / clipboard ---------- */
+$('pictureBtn').onclick = () => {
+  if (!latestState || !latestState.campaignId || !latestState.sessionId) {
+    alert('Start or continue a session first — the picture page is per-session now.');
+    return;
+  }
+  window.open(`/campaign/${latestState.campaignId}/session/${latestState.sessionId}/tv`, '_blank');
+};
+$('copyDisplayLinkBtn').onclick = async () => {
+  if (!latestState || !latestState.campaignId || !latestState.sessionId) {
+    alert('Start or continue a session first — the picture page is per-session now.');
+    return;
+  }
+  const url = `${location.origin}/campaign/${latestState.campaignId}/session/${latestState.sessionId}/tv`;
+  try {
+    await navigator.clipboard.writeText(url);
+    $('sessionFeedback').textContent = 'Display link copied: ' + url;
+  } catch (err) {
+    window.prompt('Copy this display link:', url);
+  }
+};
+
+/* ---------- new-campaign form (real create flow — was a dead button) ---------- */
+$('newCampaignBtn').onclick = () => { $('newCampaignFields').style.display = ''; $('newCampaignName').focus(); };
+$('cancelNewCampaignBtn').onclick = () => { $('newCampaignFields').style.display = 'none'; $('newCampaignName').value = ''; };
+$('createCampaignBtn').onclick = async () => {
+  const input = $('newCampaignName');
+  const name = input.value.trim();
+  if (!name) { input.focus(); return; }
+  const created = await call('/api/campaigns', { name });
+  if (created && created.id) {
+    input.value = '';
+    $('newCampaignFields').style.display = 'none';
+    await call(`/api/campaigns/${created.id}/select`);
+    await loadCampaigns();
+  }
+};
+
+let visualReadiness = null;
+let readinessRequest = 0;
+function renderVisualReadiness(data) {
+  visualReadiness = data;
+  const reasons = new Set((data.reasons || []).map(r => r.code));
+  const messages = [`${data.readyCount}/${data.total} character appearances ready.`];
+  if (reasons.has('CAMPAIGN_PHOTO_REQUIRED')) messages.push('Campaign photo required for session readiness and display. Upload it in Look & references.');
+  if (reasons.has('VISUALS_GENERATING')) messages.push('Preparing character appearances. Session start is blocked until ready.');
+  if (reasons.has('VISUALS_STALE')) messages.push('Changed character descriptions are queued for preparation. Session start is blocked.');
+  for (const ch of data.characters || []) {
+    if (ch.status === 'failed') messages.push(`${ch.name}: preparation failed. ${ch.retryAt ? 'Automatic retry at ' + ch.retryAt : 'Automatic retries exhausted; retry now or edit the description/reference.'} Error ${ch.error} (${ch.errorAt}).`);
+  }
+  $('visualReadiness').textContent = messages.join(' ');
+  $('retryVisualsBtn').hidden = !reasons.has('VISUALS_FAILED');
+  $('readinessPhotoBtn').hidden = !reasons.has('CAMPAIGN_PHOTO_REQUIRED');
+  updateActionAvailability();
+}
+async function refreshVisualReadiness() {
+  const id = currentCampaignId, request = ++readinessRequest;
+  if (!id) return;
+  if (visualReadiness?.campaignId !== id) {
+    visualReadiness = null;
+    $('createSessionBtn').disabled = true;
+  }
+  try {
+    const data = await getJson(`/api/campaigns/${id}/readiness`);
+    if (id !== currentCampaignId || request !== readinessRequest) return;
+    renderVisualReadiness({ ...data, campaignId: id });
+  } catch (err) {
+    if (id !== currentCampaignId || request !== readinessRequest) return;
+    visualReadiness = null;
+    $('visualReadiness').textContent = 'Could not check readiness: ' + err.message;
+    $('createSessionBtn').disabled = true;
+  }
+}
+$('retryVisualsBtn').onclick = async () => {
+  try {
+    const result = await call(`/api/campaigns/${currentCampaignId}/visuals/retry`);
+    if (result?.error) throw new Error(result.error);
+    await refreshVisualReadiness();
+  } catch (err) {
+    $('visualReadiness').textContent = 'Could not retry appearances: ' + err.message;
+  }
+};
+$('readinessPhotoBtn').onclick = () => { openSection('panelLook'); $('campaignPhotoInput').click(); };
+
+/* ---------- new-session form ---------- */
+$('newSessionBtn').onclick = () => { $('newSessionFields').style.display = ''; startingNewSession = true; refreshVisualReadiness(); $('newSessionName').focus(); if (latestState) render(latestState); };
+$('cancelNewSessionBtn').onclick = () => { $('newSessionFields').style.display = 'none'; startingNewSession = false; if (latestState) render(latestState); };
+
+$('createSessionBtn').onclick = async () => {
+  if (!currentCampaignId) { alert('Select or create a campaign first'); return; }
+  if (recordingStarting || isRecording || mediaRecorder) return;
+  recordingStarting = true;
+  updateActionAvailability();
+  try {
+    const name = $('newSessionName').value.trim();
+    const initialDescription = $('newSessionDescription').value.trim();
+    const result = await call(`/api/campaigns/${currentCampaignId}/sessions/start`, { name: name || undefined, initialDescription: initialDescription || undefined });
+    if (!result || result.ok === false) { await refreshVisualReadiness(); return; }
+    startingNewSession = false;
+    $('newSessionFields').style.display = 'none';
+    render(await fetch('/api/state').then(r => r.json()));
+    $('sessionFeedback').textContent = 'Session selected. Click Record to begin.';
+  } catch (err) {
+    $('sessionFeedback').textContent = 'Could not create session: ' + err.message;
+  } finally {
+    recordingStarting = false;
+    if (latestState) render(latestState);
+    refreshSessions().catch(() => {});
+  }
+};
+
+/* ---------- transport controls ---------- */
+$('recordBtn').onclick = async () => {
+  if (!latestState || !latestState.sessionId) { alert('Create or continue a session first.'); return; }
+  await selectAndRecord(async () => ({ ok: true }), latestState.sessionId);
+};
+$('stopBtn').onclick = async () => {
+  $('sessionFeedback').textContent = 'Stopping…';
+  await stopBrowserRecording();
+  await call('/api/session/stop');
+};
+$('pauseBtn').onclick = async () => {
+  if (!mediaRecorder) { alert('Recording is active from a different browser tab or device — use its Pause/Resume controls instead.'); return; }
+  if (isPaused) { await resumeRecordingClick(); } else { await pauseRecordingClick(); }
+};
+$('cutBtn').onclick = () => {
+  if (!mediaRecorder) { alert('Recording is active from a different browser tab or device — use its Cut/Stop controls instead.'); return; }
+  cutChunkNow();
+};
+
+let chunkDetailRequest = 0;
+async function showChunkDetail(chunkId) {
+  const empty = $('chunkDetailEmpty');
+  const wrap = $('chunkDetailWrap');
+  const box = $('chunkDetail');
+  const request = ++chunkDetailRequest;
+  empty.style.display = 'none';
+  wrap.style.display = '';
+  box.textContent = `Loading ${chunkId}…`;
+  try {
+    const res = await fetch(`/api/chunks/${encodeURIComponent(chunkId)}`);
+    const data = await res.json();
+    if (request !== chunkDetailRequest) return;
+    if (!res.ok || data.ok === false) { box.textContent = `Could not load ${chunkId}: ${data.error || res.status}`; return; }
+    const lines = [`Chunk ${data.id} — ${data.status}`];
+    if (data.error) lines.push(`Error: ${data.error}`);
+    if (data.skipReason) lines.push(`Reason: ${data.skipReason} (no analysis, no image)`);
+    if (data.analysis) {
+      lines.push('', `Reason (generate_image=${data.analysis.generate_image}${data.analysis.image_class ? `, class=${data.analysis.image_class}` : ''}): ${data.analysis.reason}`);
+      if (data.analysis.promptVersion) lines.push(`Prompts: ${data.analysis.promptVersion}`);
+      if (data.analysis.current_scene) lines.push('', `Scene state: ${data.analysis.current_scene.location} — ${describePresenceList(data.analysis.current_scene.characters_present)}`);
+      lines.push('', `Summary: ${data.analysis.summary}`);
+    }
+    if (data.composedImagePrompt) lines.push('', 'Prompt sent to the image model:', data.composedImagePrompt);
+    if (data.speakerAttribution?.speakers?.length) {
+      // Display rule (ADR 0002 / §5): only a `high`-
+      // confidence entry ever names a character — the server already
+      // redacts anything else to null, so a bare fallback here is enough.
+      const lines2 = data.speakerAttribution.speakers.map(s => `${s.label}: ${s.character || 'Player ?'}`);
+      lines.push('', `Speakers (${data.speakerAttribution.strategy}):`, ...lines2);
+    }
+    lines.push('', 'Transcript:', data.transcript || '(not available)');
+    box.textContent = lines.join('\n');
+  } catch (err) {
+    if (request === chunkDetailRequest) box.textContent = `Could not load ${chunkId}: ${err.message}`;
+  }
+}
+
+const retryingChunkIds = new Set();
+async function retryChunk(chunkId) {
+  if (retryingChunkIds.has(chunkId)) return;
+  retryingChunkIds.add(chunkId);
+  if (latestState) render(latestState);
+  try {
+    const result = await methodJson('POST', `/api/chunks/${chunkId}/retry`);
+    if (result && result.queued === false) $('sessionFeedback').textContent = `${chunkId} retry is already in progress.`;
+  } catch (err) {
+    $('sessionFeedback').textContent = `Could not queue retry for ${chunkId}: ${err.message}`;
+  } finally {
+    retryingChunkIds.delete(chunkId);
+    if (latestState) render(latestState);
+  }
+}
+
+/* ---------- browser recording (MediaRecorder) — the only thing that captures audio ---------- */
+let mediaStream = null;
+let mediaRecorder = null;
+let recordedChunksBuf = [];
+let chunkCutTimer = null;
+let heartbeatTimer = null;
+let cutInFlight = false;
+let localSegmentStartedAt = null;
+let localChunkUiTimer = null;
+let isPaused = false;
+let pausedElapsedMs = 0;
+let localPauseStartedAt = null;
+let pausedIndicatorTimer = null;
+let chunkCutArmedAt = null;
+let chunkCutRemainingMs = 0;
+let recorderTransition = Promise.resolve();
+function withRecorderLock(fn) {
+  const run = recorderTransition.then(fn, fn);
+  recorderTransition = run.catch(() => {});
+  return run;
+}
+
+let micAudioContext = null, micSource = null, micAnalyser = null, micAnimation = null;
+let pendingUploads = [];
+let uploadInFlight = false;
+let micLost = false;
+let reconciling = false;
+
+function setMicLevelBar(pct) {
+  const clamped = Math.max(0, Math.min(100, pct));
+  $('micLevelFill').style.width = clamped + '%';
+  $('micLevelBar').setAttribute('aria-valuenow', String(Math.round(clamped)));
+}
+function stopMicMeter() {
+  cancelAnimationFrame(micAnimation); micAnimation = null;
+  if (micSource) micSource.disconnect();
+  if (micAnalyser) micAnalyser.disconnect();
+  if (micAudioContext) micAudioContext.close().catch(() => {});
+  micSource = micAnalyser = micAudioContext = null;
+  setMicLevelBar(0);
+  $('micLevelStatus').textContent = 'Mic off';
+}
+async function startMicMeter(stream) {
+  stopMicMeter();
+  try {
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    micAudioContext = new AudioContext();
+    micSource = micAudioContext.createMediaStreamSource(stream);
+    micAnalyser = micAudioContext.createAnalyser();
+    micAnalyser.fftSize = 2048;
+    micSource.connect(micAnalyser);
+    const context = micAudioContext;
+    await context.resume();
+    if (micAudioContext !== context) return;
+    const samples = new Float32Array(micAnalyser.fftSize);
+    $('micLevelStatus').textContent = 'Live';
+    function draw() {
+      micAnalyser.getFloatTimeDomainData(samples);
+      const rms = Math.sqrt(samples.reduce((sum, sample) => sum + sample * sample, 0) / samples.length);
+      setMicLevelBar((20 * Math.log10(Math.max(rms, 0.001)) + 60) / 60 * 100);
+      micAnimation = requestAnimationFrame(draw);
+    }
+    draw();
+  } catch {
+    stopMicMeter();
+    $('micLevelStatus').textContent = 'Meter unavailable';
+  }
+}
+
+function makeLocalId() { return 'local-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8); }
+function queueUpload(blob, campaignId, sessionId) {
+  if (!blob || blob.size === 0 || !campaignId || !sessionId) return;
+  pendingUploads.push({ localId: makeLocalId(), blob, contentType: blob.type || 'audio/webm', campaignId, sessionId, status: 'pending' });
+  renderUploadStatus();
+}
+async function processUploadQueue() {
+  if (uploadInFlight) return;
+  uploadInFlight = true;
+  try {
+    for (const item of pendingUploads.slice()) {
+      if (item.status === 'failed') continue;
+      item.status = 'uploading'; renderUploadStatus();
+      try {
+        const res = await fetch(`/api/campaigns/${item.campaignId}/sessions/${item.sessionId}/chunks`, {
+          method: 'POST', headers: { 'Content-Type': item.contentType, 'X-Chunk-Local-Id': item.localId }, body: item.blob,
+        });
+        if (!res.ok) { const body = await res.json().catch(() => ({})); throw new Error(body.error || `Upload failed (${res.status})`); }
+        pendingUploads = pendingUploads.filter(p => p !== item);
+      } catch (err) {
+        item.status = 'failed'; item.error = err.message;
+        $('sessionFeedback').textContent = 'Chunk upload failed (kept for retry): ' + err.message;
+      }
+      renderUploadStatus();
+    }
+  } finally { uploadInFlight = false; }
+}
+function retryFailedUploads() {
+  for (const item of pendingUploads) if (item.status === 'failed') item.status = 'pending';
+  renderUploadStatus();
+  void processUploadQueue();
+}
+$('retryUploadsBtn').onclick = retryFailedUploads;
+function renderUploadStatus() {
+  const row = $('uploadQueueRow'), status = $('uploadStatus'), retryBtn = $('retryUploadsBtn');
+  const failed = pendingUploads.filter(p => p.status === 'failed').length;
+  const pending = pendingUploads.length - failed;
+  if (pendingUploads.length === 0) { row.style.display = 'none'; return; }
+  row.style.display = '';
+  status.textContent = failed
+    ? `${failed} chunk${failed === 1 ? '' : 's'} failed to upload${pending ? `, ${pending} pending` : ''}`
+    : `${pending} chunk${pending === 1 ? '' : 's'} uploading…`;
+  retryBtn.style.display = failed ? '' : 'none';
+}
+
+async function handleCaptureLost(message) {
+  if (micLost) return;
+  micLost = true;
+  try {
+    $('sessionFeedback').textContent = message;
+    await stopBrowserRecording();
+    await call('/api/session/stop').catch(() => {});
+    if (latestState) render(latestState);
+  } finally { micLost = false; }
+}
+function shouldReconcileLostRecording(state) { return !state.recording && !!mediaRecorder && !recordingStarting && !micLost; }
+async function reconcileLostRecording() {
+  if (reconciling) return;
+  reconciling = true;
+  try {
+    await stopBrowserRecording();
+    $('sessionFeedback').textContent = 'Recording stopped remotely (or the connection to the server was lost). Click Record to resume.';
+    if (latestState) render(latestState);
+  } finally { reconciling = false; }
+}
+
+async function selectAndRecord(selectSession, expectedSessionId) {
+  if (recordingStarting || isRecording || mediaRecorder) return;
+  recordingStarting = true;
+  updateActionAvailability();
+  $('sessionFeedback').textContent = 'Opening microphone…';
+  try {
+    const result = await selectSession();
+    if (!result || result.ok === false) return;
+    await beginBrowserRecordingForActiveSession(expectedSessionId);
+  } catch (err) {
+    $('sessionFeedback').textContent = 'Could not start recording: ' + err.message;
+  } finally {
+    recordingStarting = false;
+    if (latestState) render(latestState);
+    refreshSessions().catch(() => {});
+  }
+}
+
+async function continueSession(campaignId, sessionId) {
+  if (recordingStarting || isRecording || mediaRecorder) return;
+  recordingStarting = true;
+  updateActionAvailability();
+  try {
+    const result = await call(`/api/campaigns/${campaignId}/sessions/${sessionId}/continue`);
+    if (!result || result.ok === false) return;
+    render(await fetch('/api/state').then(r => r.json()));
+    $('sessionFeedback').textContent = 'Session selected. Click Record to begin.';
+  } catch (err) {
+    $('sessionFeedback').textContent = 'Could not select session: ' + err.message;
+  } finally {
+    recordingStarting = false;
+    if (latestState) render(latestState);
+    refreshSessions().catch(() => {});
+  }
+}
+
+function pickRecorderMimeType() {
+  const candidates = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/ogg'];
+  for (const type of candidates) if (window.MediaRecorder && MediaRecorder.isTypeSupported(type)) return type;
+  return '';
+}
+function startRecorderSegment() {
+  recordedChunksBuf = [];
+  const mimeType = pickRecorderMimeType();
+  mediaRecorder = mimeType ? new MediaRecorder(mediaStream, { mimeType }) : new MediaRecorder(mediaStream);
+  mediaRecorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) recordedChunksBuf.push(e.data); };
+  mediaRecorder.onerror = () => { void handleCaptureLost('Recording error: the microphone/recorder stopped unexpectedly. Click Record to try again.'); };
+  mediaRecorder.start();
+  localSegmentStartedAt = Date.now();
+  startLocalChunkUiTimer();
+}
+function startLocalChunkUiTimer() { clearInterval(localChunkUiTimer); localChunkUiTimer = setInterval(updateChunkTimerDisplay, 1000); updateChunkTimerDisplay(); }
+function stopLocalChunkUiTimer() { clearInterval(localChunkUiTimer); localChunkUiTimer = null; localSegmentStartedAt = null; }
+function updateChunkTimerDisplay() {
+  if (!latestState) return;
+  const duration = latestState.chunkDurationSeconds || 0;
+  const elapsed = localSegmentStartedAt ? Math.floor((Date.now() - localSegmentStartedAt) / 1000) : (latestState.currentChunkElapsedSeconds || 0);
+  $('chunkTimer').textContent = `${fmt(elapsed)} / ${fmt(duration)}`;
+}
+function scheduleChunkCut(seconds) {
+  clearTimeout(chunkCutTimer);
+  if (seconds > 0) { chunkCutArmedAt = Date.now(); chunkCutRemainingMs = seconds * 1000; chunkCutTimer = setTimeout(() => { cutChunkNow(); }, seconds * 1000); }
+  else { chunkCutArmedAt = null; chunkCutRemainingMs = 0; }
+}
+
+async function beginBrowserRecordingForActiveSession(expectedSessionId) {
+  const state = await fetch('/api/state').then(r => r.json());
+  if (!state.sessionId || !state.campaignId) throw new Error('No active session');
+  if (expectedSessionId && state.sessionId !== expectedSessionId) throw new Error('The active session changed. Select Continue again.');
+  if (state.recording) throw new Error('Recording is already active in another tab or device.');
+  render(state);
+  recordingSession = state;
+  if (!window.MediaRecorder || !navigator.mediaDevices) {
+    $('sessionFeedback').textContent = window.isSecureContext
+      ? 'This browser does not support MediaRecorder — cannot record audio here.'
+      : 'Microphone access requires a secure context (https://, or http://localhost). This page is loaded over plain HTTP on ' + location.hostname + ', so the browser blocks it. Open this page over https:// instead.';
+    recordingSession = null;
+    return;
+  }
+  try {
+    mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    for (const track of mediaStream.getAudioTracks()) {
+      track.onended = () => { void handleCaptureLost('Microphone disconnected. Click Record to try again.'); };
+      track.onmute = () => { $('sessionFeedback').textContent = 'Microphone muted or lost signal — check the input device.'; };
+    }
+    startRecorderSegment();
+    void startMicMeter(mediaStream);
+    scheduleChunkCut(state.chunkDurationSeconds || 600);
+    heartbeatTimer = setInterval(() => { fetch('/api/session/recording/heartbeat', { method: 'POST' }).catch(() => {}); }, 5000);
+    const res = await call(`/api/campaigns/${state.campaignId}/sessions/${state.sessionId}/recording/start`);
+    if (!res || res.ok === false) throw new Error((res && res.error) || 'Could not start recording');
+    $('sessionFeedback').textContent = 'Recording live.';
+    render({ ...state, recording: true, status: 'RECORDING' });
+  } catch (err) {
+    $('sessionFeedback').textContent = 'Could not start recording: ' + err.message;
+    await stopBrowserRecording();
+  }
+}
+
+async function cutChunkNow() {
+  if (!mediaRecorder || cutInFlight) return;
+  cutInFlight = true;
+  let captureLostMessage = null;
+  try {
+    await withRecorderLock(async () => {
+      if (!mediaRecorder) return;
+      if (mediaRecorder.state !== 'recording') { captureLostMessage = 'Recording stopped unexpectedly. Click Record to try again.'; return; }
+      const finishedType = mediaRecorder.mimeType;
+      const stopped = new Promise(resolve => { mediaRecorder.onstop = resolve; });
+      mediaRecorder.stop();
+      await stopped;
+      const blob = new Blob(recordedChunksBuf, { type: finishedType || 'audio/webm' });
+      if (mediaStream) { startRecorderSegment(); scheduleChunkCut(latestState && latestState.chunkDurationSeconds || 600); }
+      uploadChunkBlob(blob);
+    });
+  } finally { cutInFlight = false; }
+  if (captureLostMessage) await handleCaptureLost(captureLostMessage);
+}
+function uploadChunkBlob(blob) {
+  if (!recordingSession) return;
+  queueUpload(blob, recordingSession.campaignId, recordingSession.sessionId);
+  void processUploadQueue();
+}
+
+function startPausedIndicator() { stopPausedIndicator(); updatePausedIndicator(); pausedIndicatorTimer = setInterval(updatePausedIndicator, 1000); }
+function stopPausedIndicator() { clearInterval(pausedIndicatorTimer); pausedIndicatorTimer = null; $('pausedNote').style.display = 'none'; }
+function updatePausedIndicator() {
+  const note = $('pausedNote');
+  if (!isPaused || localPauseStartedAt === null) { note.style.display = 'none'; return; }
+  const seconds = Math.floor((Date.now() - localPauseStartedAt) / 1000);
+  note.style.display = '';
+  note.textContent = `Paused ${fmt(seconds)} — no audio is being captured. Click Resume to continue this chunk (nothing has been submitted).`;
+}
+async function pauseRecordingClick() {
+  if (!mediaRecorder || isPaused || mediaRecorder.state !== 'recording') return;
+  await withRecorderLock(async () => {
+    if (!mediaRecorder || mediaRecorder.state !== 'recording') return;
+    try { mediaRecorder.pause(); } catch (err) { $('sessionFeedback').textContent = 'Could not pause: ' + err.message; return; }
+    for (const track of mediaStream ? mediaStream.getAudioTracks() : []) track.enabled = false;
+    stopMicMeter();
+    if (chunkCutArmedAt !== null) chunkCutRemainingMs = Math.max(0, chunkCutRemainingMs - (Date.now() - chunkCutArmedAt));
+    clearTimeout(chunkCutTimer); chunkCutTimer = null; chunkCutArmedAt = null;
+    pausedElapsedMs = localSegmentStartedAt ? Date.now() - localSegmentStartedAt : 0;
+    stopLocalChunkUiTimer();
+    isPaused = true; localPauseStartedAt = Date.now(); startPausedIndicator();
+    try {
+      const res = await call('/api/session/recording/pause');
+      if (!res || res.ok === false) throw new Error((res && res.error) || 'Could not pause recording');
+      $('sessionFeedback').textContent = 'Paused. No audio is being captured or submitted.';
+    } catch (err) { $('sessionFeedback').textContent = 'Could not pause: ' + err.message; }
+  });
+  if (latestState) render(latestState);
+}
+async function resumeRecordingClick() {
+  if (!isPaused) return;
+  await withRecorderLock(async () => {
+    if (!isPaused) return;
+    if (!mediaRecorder || mediaRecorder.state === 'inactive') {
+      isPaused = false; localPauseStartedAt = null; stopPausedIndicator();
+      await stopBrowserRecordingInner();
+      $('sessionFeedback').textContent = 'Recording stopped while paused, click Record to continue.';
+      await call('/api/session/stop').catch(() => {});
+      return;
+    }
+    try { mediaRecorder.resume(); } catch (err) { $('sessionFeedback').textContent = 'Could not resume: ' + err.message; return; }
+    for (const track of mediaStream ? mediaStream.getAudioTracks() : []) track.enabled = true;
+    void startMicMeter(mediaStream);
+    isPaused = false; localPauseStartedAt = null; stopPausedIndicator();
+    localSegmentStartedAt = Date.now() - pausedElapsedMs;
+    startLocalChunkUiTimer();
+    const remainingSeconds = chunkCutRemainingMs > 0 ? chunkCutRemainingMs / 1000 : (latestState && latestState.chunkDurationSeconds || 600);
+    scheduleChunkCut(remainingSeconds);
+    try {
+      const res = await call('/api/session/recording/resume');
+      if (!res || res.ok === false) throw new Error((res && res.error) || 'Could not resume recording');
+      $('sessionFeedback').textContent = 'Recording live.';
+    } catch (err) { $('sessionFeedback').textContent = 'Could not resume: ' + err.message; }
+  });
+  if (latestState) render(latestState);
+}
+async function stopBrowserRecording() {
+  stopMicMeter(); stopLocalChunkUiTimer(); stopPausedIndicator();
+  isPaused = false; localPauseStartedAt = null;
+  clearTimeout(chunkCutTimer); chunkCutTimer = null;
+  clearInterval(heartbeatTimer); heartbeatTimer = null;
+  await withRecorderLock(stopBrowserRecordingInner);
+}
+async function stopBrowserRecordingInner() {
+  let finalBlob = null;
+  if (mediaRecorder) {
+    const recorder = mediaRecorder; mediaRecorder = null;
+    if (recorder.state !== 'inactive') { const stopped = new Promise(resolve => { recorder.onstop = resolve; }); recorder.stop(); await stopped; }
+    finalBlob = new Blob(recordedChunksBuf, { type: recorder.mimeType || 'audio/webm' });
+  }
+  if (mediaStream) { mediaStream.getTracks().forEach(t => t.stop()); mediaStream = null; }
+  if (finalBlob && finalBlob.size > 0) uploadChunkBlob(finalBlob);
+  recordingSession = null;
+}
+window.addEventListener('pagehide', () => { if (mediaRecorder && navigator.sendBeacon) navigator.sendBeacon('/api/session/stop'); });
+
+function fmt(sec) { const m = Math.floor(sec / 60).toString().padStart(2, '0'); const s = Math.floor(sec % 60).toString().padStart(2, '0'); return `${m}:${s}`; }
+function sessionLabel(state) {
+  if (!state.recording && state.status !== 'ERROR') return 'STOPPED';
+  if (['TRANSCRIBING', 'ANALYZING', 'GENERATING_IMAGE'].includes(state.status)) return 'PROCESSING';
+  return state.status;
+}
+function unresolvedFailureSummary(state) {
+  const failed = (state.chunks || []).filter(c => c.status === 'FAILED');
+  if (failed.length === 0) return null;
+  const latest = failed[failed.length - 1];
+  return `${failed.length} unresolved failure${failed.length === 1 ? '' : 's'} — latest: ${latest.id} (${(latest.error || 'failed').slice(0, 60)})`;
+}
+function describePresenceList(list) {
+  return (list || []).map(c => {
+    if (typeof c === 'string') return c;
+    const bits = [];
+    if (c.present === false) bits.push('absent');
+    if (c.form) bits.push('form: ' + c.form);
+    if (c.condition) bits.push(c.condition);
+    if (c.current_action) bits.push(c.current_action);
+    return bits.length ? `${c.name} (${bits.join('; ')})` : c.name;
+  }).join(', ');
+}
+
+function updateActionAvailability() {
+  const state = latestState || {};
+  const hasActiveSession = !!(state.sessionId && state.campaignId === currentCampaignId);
+  const isProcessing = state.recording || ['TRANSCRIBING', 'ANALYZING', 'GENERATING_IMAGE'].includes(state.status);
+  if (startingNewSession && !hasActiveSession) startingNewSession = false;
+  const showCreateForm = startingNewSession || (!hasActiveSession && $('newSessionFields').dataset.userClosed !== '1');
+  $('createSessionBtn').disabled = recordingStarting || state.recording || !visualReadiness?.ready;
+  $('recordBtn').disabled = recordingStarting || !hasActiveSession || state.recording;
+  $('stopBtn').disabled = recordingStarting || !(state.recording || mediaRecorder);
+  $('cutBtn').disabled = recordingStarting || !state.recording || state.status === 'PAUSED';
+  $('pauseBtn').disabled = recordingStarting || !state.recording;
+  $('pauseBtn').textContent = state.status === 'PAUSED' ? 'Resume' : 'Pause';
+  $('pauseBtn').classList.toggle('is-paused', state.status === 'PAUSED');
+  document.querySelectorAll('.continue-action').forEach(b => { b.disabled = recordingStarting || isRecording; });
+  void isProcessing; void showCreateForm;
+}
+
+function render(state) {
+  latestState = state;
+  const label = sessionLabel(state);
+  const badge = $('sessionBadge');
+  const previousLabel = badge.textContent;
+  badge.textContent = label;
+  badge.className = 'badge ' + label;
+  if (label !== previousLabel) $('statusAnnouncer').textContent = `Session status: ${label}`;
+  $('sessionIdLabel').textContent = state.sessionId ? (state.name ? `${state.name} (${state.sessionId})` : state.sessionId) : '';
+  $('topStatus').textContent = state.campaignId ? 'LOCAL' : 'NO CAMPAIGN';
+
+  const failureFlag = $('failureFlag');
+  const failureSummary = unresolvedFailureSummary(state);
+  failureFlag.classList.toggle('visible', !!failureSummary);
+  $('failureFlagText').textContent = failureSummary || '';
+
+  const queuedOrProcessing = ['TRANSCRIBING', 'ANALYZING', 'GENERATING_IMAGE'].includes(state.status);
+  const processingNote = $('processingNote');
+  if (!state.recording && queuedOrProcessing) {
+    processingNote.style.display = '';
+    processingNote.textContent = 'Not capturing, but still finishing earlier audio (' + state.status.replace('_', ' ').toLowerCase() + ') — Continue/Delete stay disabled until this settles.';
+  } else { processingNote.style.display = 'none'; }
+
+  const stallNote = $('stallNote');
+  const STALL_WARN_SECONDS = 90;
+  if (queuedOrProcessing && state.stageStartedAt) {
+    const stageSeconds = Math.max(0, Math.floor((Date.now() - new Date(state.stageStartedAt).getTime()) / 1000));
+    const queueSuffix = state.queueDepth ? ` — ${state.queueDepth} chunk${state.queueDepth === 1 ? '' : 's'} queued behind it` : '';
+    if (stageSeconds >= STALL_WARN_SECONDS) {
+      stallNote.style.display = '';
+      stallNote.textContent = `${state.status.replace('_', ' ').toLowerCase()} has been running for ${stageSeconds}s — this may be stalled. Provider calls time out automatically and the chunk becomes retryable if so.${queueSuffix}`;
+    } else if (state.queueDepth) {
+      stallNote.style.display = ''; stallNote.textContent = `${state.status.replace('_', ' ').toLowerCase()} (${stageSeconds}s)${queueSuffix}`;
+    } else { stallNote.style.display = 'none'; }
+  } else { stallNote.style.display = 'none'; }
+
+  $('tabLifetimeNote').style.display = (state.recording || mediaRecorder) ? '' : 'none';
+  updateChunkTimerDisplay();
+  $('lastChunk').textContent = state.lastProcessedChunkId || '—';
+
+  const activeNote = $('activeSessionChunkLength');
+  if (state.sessionId) {
+    activeNote.style.display = '';
+    activeNote.textContent = `The active session's own chunk length is ${state.chunkDurationSeconds}s — Continue keeps that value regardless of this setting; only a newly created session uses it.`;
+  } else { activeNote.style.display = 'none'; }
+
+  const imgBadge = $('imageBadge');
+  imgBadge.textContent = state.imageGenStatus || 'IDLE';
+  imgBadge.className = 'badge ' + (state.imageGenStatus || 'IDLE');
+
+  $('currentScene').textContent = state.currentScene
+    ? `Location: ${state.currentScene.location}\n${state.currentScene.description}\n\nCharacters: ${describePresenceList(state.currentScene.characters_present)}\nKey elements: ${(state.currentScene.important_visual_elements || []).join(', ')}`
+    : '—';
+  const sceneThumb = $('currentSceneThumb');
+  if (state.currentImageUrl) { sceneThumb.src = state.currentImageUrl + '?t=' + Date.now(); sceneThumb.style.display = ''; }
+  else { sceneThumb.style.display = 'none'; }
+
+  $('lastSummary').textContent = state.lastSummary || '—';
+
+  const errCard = $('errorsCard');
+  const errs = state.errors || [];
+  if (errs.length) { errCard.style.display = ''; $('errorsBox').textContent = errs.join('\n'); }
+  else { errCard.style.display = 'none'; }
+  $('errorCount').textContent = errs.length ? `(${errs.length})` : '';
+
+  const chunkList = $('chunkList');
+  const focusedChunkId = document.activeElement && document.activeElement.dataset && chunkList.contains(document.activeElement) ? document.activeElement.dataset.chunkId : null;
+  chunkList.innerHTML = '';
+  for (const c of (state.chunks || [])) {
+    if (c.status !== 'FAILED') {
+      const pill = document.createElement('button');
+      pill.type = 'button'; pill.className = 'chunk-pill ' + c.status; pill.textContent = c.id;
+      pill.title = c.error || (c.status === 'DONE' && c.reason ? (c.reason.startsWith('skipped:') ? c.reason : `No new image: ${c.reason}`) : c.status);
+      pill.onclick = () => showChunkDetail(c.id);
+      chunkList.appendChild(pill);
+      continue;
+    }
+    const btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'chunk-pill FAILED'; btn.dataset.chunkId = c.id;
+    btn.title = c.error || c.status;
+    const retrying = retryingChunkIds.has(c.id);
+    btn.disabled = retrying;
+    btn.setAttribute('aria-label', retrying ? `Retrying ${c.id}` : `Retry ${c.id}: ${c.error || 'failed'}`);
+    btn.textContent = c.id + (retrying ? ' (retrying…)' : ' (retry)');
+    btn.onclick = () => retryChunk(c.id);
+    chunkList.appendChild(btn);
+    if (focusedChunkId === c.id) btn.focus();
+  }
+  if (!(state.chunks || []).length) chunkList.innerHTML = '<span class="empty">No chunks in this session yet.</span>';
+
+  const logBox = $('logBox');
+  logBox.innerHTML = '';
+  for (const l of (state.logs || [])) {
+    const div = document.createElement('div');
+    div.className = 'empty mono';
+    const t = l.time ? new Date(l.time).toLocaleTimeString() : '';
+    div.textContent = typeof l === 'string' ? l : `${t ? `[${t}] ` : ''}${l.message || JSON.stringify(l)}`;
+    logBox.appendChild(div);
+  }
+  if (!(state.logs || []).length) logBox.innerHTML = '<span class="empty">No activity yet.</span>';
+  $('logCount').textContent = (state.logs || []).length ? `(${state.logs.length})` : '';
+
+  const hasActiveSession = !!(state.sessionId && state.campaignId === currentCampaignId);
+  const isProcessing = state.recording || ['TRANSCRIBING', 'ANALYZING', 'GENERATING_IMAGE'].includes(state.status);
+  if (startingNewSession && !hasActiveSession) startingNewSession = false;
+
+  const metaCard = $('activeSessionMetaCard');
+  if (state.sessionId) {
+    metaCard.style.display = '';
+    const nameInput = $('activeSessionName'), descInput = $('activeSessionDescription');
+    if (sessionMetaDirtySessionId !== state.sessionId) { sessionMetaDirty.name = false; sessionMetaDirty.initialDescription = false; sessionMetaDirtySessionId = state.sessionId; }
+    if (!sessionMetaDirty.name) nameInput.value = state.name || '';
+    if (!sessionMetaDirty.initialDescription) descInput.value = state.initialDescription || '';
+  } else { metaCard.style.display = 'none'; }
+
+  const mismatchWarning = $('campaignMismatchWarning');
+  if (state.sessionId && state.campaignId && state.campaignId !== currentCampaignId) {
+    mismatchWarning.style.display = '';
+    mismatchWarning.textContent = `The active session belongs to "${campaignNameFor(state.campaignId)}", not the campaign shown above. Switch the campaign selector to manage its details, or use Stop from here.`;
+  } else { mismatchWarning.style.display = 'none'; }
+
+  const rec = !!state.recording;
+  isRecording = rec;
+  const currentlyRecording = !!mediaRecorder && mediaRecorder.state === 'recording' && rec;
+  $('recIndicator').textContent = state.status === 'PAUSED' ? '‖ Paused' : (currentlyRecording ? '● REC' : '○ Not recording');
+  $('recIndicator').className = 'rec-dot' + (currentlyRecording ? ' live' : '');
+  $('recordBtn').textContent = rec ? '● Recording' : '● Record';
+  $('recordBtn').classList.toggle('is-recording', currentlyRecording);
+
+  updateActionAvailability();
+  renderSessions();
+
+  if (shouldReconcileLostRecording(state)) void reconcileLostRecording();
+  void isProcessing;
+}
+
+let sessionMetaDirty = { name: false, initialDescription: false };
+let sessionMetaDirtySessionId = null;
+$('activeSessionName').addEventListener('input', () => { sessionMetaDirty.name = true; });
+$('activeSessionDescription').addEventListener('input', () => { sessionMetaDirty.initialDescription = true; });
+
+function campaignNameFor(id) { const found = allCampaigns.find(c => c.id === id); return found ? found.name : id; }
+
+$('saveActiveSessionMetaBtn').onclick = async () => {
+  if (!latestState || !latestState.sessionId || !latestState.campaignId) return;
+  const name = $('activeSessionName').value.trim();
+  const initialDescription = $('activeSessionDescription').value.trim();
+  try {
+    await patchJson(`/api/campaigns/${latestState.campaignId}/sessions/${latestState.sessionId}`, { name, initialDescription });
+    sessionMetaDirty.name = false; sessionMetaDirty.initialDescription = false;
+    $('sessionFeedback').textContent = 'Session details saved.';
+    await refreshSessions();
+  } catch (err) { $('sessionFeedback').textContent = 'Could not save session details: ' + err.message; }
+};
+
+/* ---------- campaigns ---------- */
+async function loadCampaigns() {
+  const [campaigns, current] = await Promise.all([
+    getJson('/api/campaigns'),
+    getJson('/api/campaigns/current'),
+  ]);
+  allCampaigns = campaigns;
+  const select = $('campaignSelect');
+  select.innerHTML = '';
+  if (campaigns.length === 0) {
+    const opt = document.createElement('option');
+    opt.textContent = 'No campaigns yet — create one above'; opt.disabled = true; opt.selected = true;
+    select.appendChild(opt);
+    currentCampaignId = null;
+    renderParty(); renderCharacterTabs([]); renderLook();
+    return;
+  }
+  for (const c of campaigns) {
+    const opt = document.createElement('option');
+    opt.value = c.id; opt.textContent = `${c.name} (${c.characterCount} characters)`;
+    select.appendChild(opt);
+  }
+  currentCampaignId = current.campaignId && campaigns.some(c => c.id === current.campaignId) ? current.campaignId : campaigns[0].id;
+  select.value = currentCampaignId;
+  await loadCampaignDetails();
+  await refreshSessions();
+}
+$('campaignSelect').onchange = async (e) => {
+  currentCampaignId = e.target.value;
+  if (latestState) render(latestState);
+  await call(`/api/campaigns/${currentCampaignId}/select`);
+  await loadCampaignDetails();
+  await refreshSessions();
+};
+
+let campaignDetailsRequest = 0;
+async function loadCampaignDetails() {
+  if (!currentCampaignId) return;
+  const campaignId = currentCampaignId;
+  const request = ++campaignDetailsRequest;
+  const data = await getJson(`/api/campaigns/${campaignId}`);
+  if (request !== campaignDetailsRequest || campaignId !== currentCampaignId) return;
+  currentCampaign = data;
+  renderParty();
+  renderLook();
+  renderCharacters();
+}
+
+$('saveGameMasterBtn').onclick = async () => {
+  if (!currentCampaignId) return;
+  const updated = await putJson(`/api/campaigns/${currentCampaignId}`, { gameMasterName: $('gameMasterName').value.trim() });
+  currentCampaign = updated;
+};
+
+function renderLook() {
+  if (!currentCampaign) return;
+  $('gameMasterName').value = currentCampaign.gameMasterName || '';
+  $('stylePromptInput').value = currentCampaign.styleCustomText || '';
+  $('allowBloodInput').checked = currentCampaign.allowBlood !== false;
+  renderCampaignPhoto();
+}
+
+$('saveStylePromptBtn').onclick = async () => {
+  if (!currentCampaignId) return;
+  const status = $('stylePromptStatus');
+  try {
+    const updated = await putJson(`/api/campaigns/${currentCampaignId}`, { stylePresetId: 'custom', styleCustomText: $('stylePromptInput').value.trim() });
+    currentCampaign = updated;
+    status.textContent = 'Style prompt saved. Used by the next image request.'; status.className = 'hint';
+  } catch (err) { status.textContent = 'Could not save style prompt: ' + err.message; status.className = 'hint errors'; }
+};
+
+$('allowBloodInput').onchange = async () => {
+  if (!currentCampaignId) return;
+  const input = $('allowBloodInput');
+  try {
+    currentCampaign = await putJson(`/api/campaigns/${currentCampaignId}`, { allowBlood: input.checked });
+  } catch (err) {
+    input.checked = !input.checked;
+    alert('Could not save the blood setting: ' + err.message);
+  }
+};
+
+function renderCampaignPhoto() {
+  const thumb = $('campaignPhotoThumb'), emptyLabel = $('campaignPhotoEmptyLabel');
+  if (currentCampaign && currentCampaign.campaignPhotoUrl) {
+    thumb.src = currentCampaign.campaignPhotoUrl + '?t=' + Date.now(); thumb.style.display = ''; emptyLabel.style.display = 'none';
+  } else { thumb.style.display = 'none'; emptyLabel.style.display = ''; }
+}
+$('campaignPhotoInput').onchange = async (e) => {
+  const file = e.target.files[0];
+  const status = $('campaignPhotoStatus');
+  if (!file || !currentCampaignId) return;
+  const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+  const MAX_BYTES = 5 * 1024 * 1024;
+  if (file.type && !ALLOWED_TYPES.includes(file.type)) { status.textContent = `Unsupported file type (${file.type || 'unknown'}). Use JPEG, PNG, or WebP.`; status.className = 'hint errors'; e.target.value = ''; return; }
+  if (file.size > MAX_BYTES) { status.textContent = `File is ${(file.size / (1024 * 1024)).toFixed(1)} MB — the limit is 5 MB. Choose a smaller image.`; status.className = 'hint errors'; e.target.value = ''; return; }
+  status.textContent = 'Uploading…'; status.className = 'hint';
+  let res;
+  try {
+    res = await fetch(`/api/campaigns/${currentCampaignId}/photo`, { method: 'POST', headers: { 'Content-Type': file.type || 'application/octet-stream' }, body: file })
+      .then(async r => r.json().catch(() => ({ ok: false, error: `Upload failed (${r.status})` })));
+  } catch (err) { status.textContent = 'Upload failed: ' + err.message; status.className = 'hint errors'; e.target.value = ''; return; }
+  e.target.value = '';
+  if (res && res.ok === false) { status.textContent = 'Error: ' + res.error; status.className = 'hint errors'; return; }
+  status.textContent = 'Campaign photo updated for readiness and display.'; status.className = 'hint';
+  await loadCampaignDetails();
+};
+$('clearCampaignPhotoBtn').onclick = async () => {
+  if (!currentCampaignId) return;
+  const status = $('campaignPhotoStatus');
+  try { await deleteJson(`/api/campaigns/${currentCampaignId}/photo`); status.textContent = 'Campaign photo cleared.'; status.className = 'hint'; await loadCampaignDetails(); }
+  catch (err) { status.textContent = 'Could not clear campaign photo: ' + err.message; status.className = 'hint errors'; }
+};
+
+/* ---------- party quick view (transport bar) — real data, read-only ---------- */
+function refUrl(ch){ return ch.referenceCropUrl || ch.referenceImageUrl || null; }
+function renderParty(){
+  const strip = $('partyStrip'); strip.innerHTML = '';
+  if (!currentCampaign) return;
+  for (const ch of (currentCampaign.characters || [])) {
+    const b = document.createElement('button');
+    b.className = 'party-chip';
+    b.title = `${ch.name}${ch.playerName ? ' — ' + ch.playerName : ''} · open their tab`;
+    const url = refUrl(ch);
+    if (url) { const img = document.createElement('img'); img.src = url; img.alt = ''; b.appendChild(img); }
+    else { const ph = document.createElement('span'); ph.className = 'ph'; ph.textContent = ch.name.slice(0,1); b.appendChild(ph); }
+    const nm = document.createElement('span'); nm.textContent = ch.name; b.appendChild(nm);
+    b.onclick = () => { openSection('panelChars'); selectCharacter(ch.id); };
+    strip.appendChild(b);
+  }
+}
+
+/* ---------- character tabs + editor ---------- */
+function characterDraft(ch) { return charDrafts.get(ch.id) || { name: ch.name, description: ch.description || '', playerName: ch.playerName || '' }; }
+function draftIsDirty(ch) {
+  const d = charDrafts.get(ch.id);
+  return d && ['name', 'description', 'playerName'].some(k => d[k] !== (ch[k] || ''));
+}
+function selectCharacter(id) { selectedCharacterId = id; renderCharacters(); }
+
+function renderCharacters() {
+  const chars = (currentCampaign && currentCampaign.characters) || [];
+  for (const id of [...charDrafts.keys()]) if (!chars.some(c => c.id === id)) charDrafts.delete(id);
+  if (!chars.some(c => c.id === selectedCharacterId)) selectedCharacterId = chars[0]?.id || null;
+  refreshVisualReadiness();
+  renderCharacterTabs(chars);
+  const ed = $('charEditor'); ed.innerHTML = '';
+  const ch = chars.find(c => c.id === selectedCharacterId);
+  if (!ch) return;
+  ed.appendChild(buildEditor(ch));
+}
+
+function renderCharacterTabs(chars) {
+  const tabs = $('charTabs'); tabs.innerHTML = '';
+  if (!chars.length) { tabs.innerHTML = '<span class="empty">No characters yet — add one below.</span>'; return; }
+  for (const ch of chars) {
+    const t = document.createElement('button');
+    t.className = 'char-tab'; t.type = 'button'; t.setAttribute('role','tab');
+    t.setAttribute('aria-selected', ch.id === selectedCharacterId ? 'true' : 'false');
+    const url = refUrl(ch);
+    if (url) { const img = document.createElement('img'); img.src = url; img.alt=''; t.appendChild(img); }
+    else { const ph = document.createElement('span'); ph.className='ph'; ph.textContent = ch.name.slice(0,1); t.appendChild(ph); }
+    const nm = document.createElement('span'); nm.textContent = ch.name; t.appendChild(nm);
+    if (refUrl(ch)) { const g = document.createElement('span'); g.className='tag ref'; g.textContent='ref'; g.title='Has its own reference image'; t.appendChild(g); }
+    if (draftIsDirty(ch)) { const g = document.createElement('span'); g.className='tag dirty'; g.textContent='unsaved'; g.title='Character changes not saved yet'; t.appendChild(g); }
+    t.onclick = () => selectCharacter(ch.id);
+    tabs.appendChild(t);
+  }
+}
+
+function buildEditor(ch) {
+  const d = characterDraft(ch);
+  const url = refUrl(ch);
+  const frag = document.createDocumentFragment();
+  const wrap = document.createElement('div');
+  wrap.innerHTML = `
+    <div class="field">
+      <div class="label">Who
+        <span class="info" tabindex="0" role="button" aria-expanded="false">?<span class="tip"><strong>Description</strong> (any language) defines appearance and role. Saving changes automatically prepares the character for future scenes. Your text takes priority over reference photos.</span></span>
+      </div>
+      <div class="grid-3">
+        <input type="text" id="ed-name"   value="${esc(d.name)}"                aria-label="Name" placeholder="Name" />
+        <input type="text" id="ed-player" value="${esc(d.playerName)}"    aria-label="Player" placeholder="Player (real name)" />
+        <textarea id="ed-desc" class="t-mid" rows="2" aria-label="Description" placeholder="Role, personality">${esc(d.description)}</textarea>
+      </div>
+    </div>
+
+    <div class="field">
+      <div class="label">Reference image — a photo of just this character
+        <span class="info" tabindex="0" role="button" aria-expanded="false">?<span class="tip">Optional. A clear photo of <strong>this one person</strong> (JPEG/PNG/WebP, max 5&nbsp;MB). When present it is sent as “this is ${esc(ch.name)}” alongside the generated appearance description. <strong>Your description takes priority</strong> over conflicting photo details.</span></span>
+      </div>
+      <div class="ref-block">
+        ${url ? `<img class="ref-thumb" src="${esc(url)}" alt="Reference image for ${esc(ch.name)}" />`
+              : `<div class="ref-thumb">No own image</div>`}
+        <div>
+          <input type="file" id="ed-reffile" accept="image/jpeg,image/png,image/webp" aria-label="Reference image" />
+          <div class="row wrap" style="margin-top:6px">
+            <button class="btn-sm" id="ed-refupload">${url ? 'Replace reference' : 'Upload reference'}</button>
+            ${url ? '<button class="btn-sm btn-danger" id="ed-refremove">Remove reference</button>' : ''}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="editor-actions">
+      <button class="btn-sm btn-primary" id="ed-save">Save ${esc(ch.name)}</button>
+      <span class="hint" id="ed-status"></span>
+      <div class="grow"></div>
+      <button class="btn-sm btn-danger" id="ed-remove">Remove character</button>
+    </div>`;
+  frag.appendChild(wrap);
+
+  queueMicrotask(() => {
+    const desc = $('ed-desc'), name = $('ed-name'), player = $('ed-player');
+    for (const input of [desc, name, player]) input.oninput = () => {
+      charDrafts.set(ch.id, { name: name.value, description: desc.value, playerName: player.value });
+      renderCharacterTabs(currentCampaign.characters || []);
+    };
+
+    const refUpload = $('ed-refupload');
+    if (refUpload) refUpload.onclick = async () => {
+      const fileInput = $('ed-reffile');
+      const file = fileInput.files && fileInput.files[0];
+      if (!file) { charactersFeedback(`Choose a JPEG, PNG or WebP reference image for ${ch.name}.`, true); return; }
+      refUpload.disabled = true;
+      try {
+        const updated = await fetch(`/api/campaigns/${currentCampaignId}/characters/${ch.id}/reference`, { method: 'POST', headers: { 'Content-Type': file.type }, body: file })
+          .then(async r => { if (!r.ok) throw new Error((await r.json()).error || r.statusText); return r.json(); });
+        currentCampaign = updated; renderCharacters(); charactersFeedback(`Reference image saved for ${ch.name}. Used by the next image request.`, false);
+      } catch (err) { charactersFeedback(`Could not save reference for ${ch.name}: ${err.message}`, true); refUpload.disabled = false; }
+    };
+    const refRemove = $('ed-refremove');
+    if (refRemove) refRemove.onclick = async () => {
+      if (!confirm(`Remove ${ch.name}'s own reference image? Future scenes will use the character description.`)) return;
+      refRemove.disabled = true;
+      try {
+        const updated = await deleteJson(`/api/campaigns/${currentCampaignId}/characters/${ch.id}/reference`);
+        currentCampaign = updated; renderCharacters(); charactersFeedback(`Reference image removed for ${ch.name}.`, false);
+      } catch (err) { charactersFeedback(`Could not remove reference for ${ch.name}: ${err.message}`, true); refRemove.disabled = false; }
+    };
+    const saveBtn = $('ed-save');
+    if (saveBtn) saveBtn.onclick = async () => {
+      const nm = name.value.trim();
+      const description = desc.value.trim();
+      if (!nm || !description) { charactersFeedback('Name and description are required to save.', true); return; }
+      saveBtn.disabled = true;
+      try {
+        const body = { name: nm, description, playerName: player.value.trim() };
+        const updated = await putJson(`/api/campaigns/${currentCampaignId}/characters/${ch.id}`, body);
+        currentCampaign = updated;
+        charDrafts.delete(ch.id);
+        refreshCampaignSelectorCount();
+        renderCharacters();
+        charactersFeedback(`Saved ${nm}. Used by the next image request.`, false);
+      } catch (err) { charactersFeedback(`Could not save ${nm || ch.name}: ${err.message}`, true); saveBtn.disabled = false; }
+    };
+    const removeBtn = $('ed-remove');
+    if (removeBtn) removeBtn.onclick = async () => {
+      if (!confirm(`Remove ${ch.name} from this campaign's visual context?`)) return;
+      removeBtn.disabled = true;
+      try {
+        const updated = await deleteJson(`/api/campaigns/${currentCampaignId}/characters/${ch.id}`);
+        currentCampaign = updated; charDrafts.delete(ch.id); renderCharacters(); refreshCampaignSelectorCount();
+        charactersFeedback(`Removed ${ch.name}.`, false);
+      } catch (err) { charactersFeedback(`Could not remove ${ch.name}: ${err.message}`, true); removeBtn.disabled = false; }
+    };
+  });
+  return frag;
+}
+
+function refreshCampaignSelectorCount() {
+  const select = $('campaignSelect');
+  const opt = [...select.options].find(o => o.value === currentCampaignId);
+  if (opt && currentCampaign) opt.textContent = `${currentCampaign.name} (${currentCampaign.characters.length} characters)`;
+}
+
+function charactersFeedback(message, isError) {
+  const el = $('charactersFeedback');
+  el.textContent = message;
+  el.style.color = isError ? 'var(--red)' : '';
+}
+
+$('addCharBtn').onclick = async () => {
+  const nameInput = $('newCharName'), descInput = $('newCharDescription'), playerInput = $('newCharPlayerName');
+  const name = nameInput.value.trim(), description = descInput.value.trim();
+  if (!name || !description) { charactersFeedback('Name and description are required to add a character.', true); return; }
+  try {
+    const updated = await methodJson('POST', `/api/campaigns/${currentCampaignId}/characters`, { name, description, playerName: playerInput.value.trim() });
+    currentCampaign = updated;
+    nameInput.value = ''; descInput.value = ''; playerInput.value = '';
+    renderCharacters(); renderParty(); refreshCampaignSelectorCount();
+    charactersFeedback(`Added ${name}.`, false);
+  } catch (err) { charactersFeedback(`Could not add character: ${err.message}`, true); }
+};
+
+/* ---------- sessions: compact cards ---------- */
+let sessionsCache = [];
+let sessionsRequest = 0;
+let lastSessionsFetch = 0;
+async function refreshSessions() {
+  lastSessionsFetch = Date.now();
+  if (!currentCampaignId) { sessionsCache = []; renderSessions(); return; }
+  const campaignId = currentCampaignId;
+  const request = ++sessionsRequest;
+  const sessions = await getJson(`/api/campaigns/${campaignId}/sessions`).catch(() => []);
+  if (request === sessionsRequest && campaignId === currentCampaignId) { sessionsCache = sessions; renderSessions(); }
+}
+function refreshSessionsIfNeeded() {
+  const now = Date.now();
+  if (now - lastSessionsFetch < 500) return;
+  refreshSessions();
+}
+
+function renderSessions() {
+  const list = $('sessionList'); list.innerHTML = '';
+  const sessions = sessionsCache;
+  $('sessionCount').textContent = sessions.length ? `${sessions.length}` : '';
+  $('sessionsEmpty').style.display = sessions.length ? 'none' : '';
+  for (const s of sessions) {
+    const row = document.createElement('div');
+    row.className = 'sess' + (latestState && latestState.sessionId === s.id ? ' active' : '');
+    const d = new Date(s.updatedAt);
+    const updated = isNaN(d) ? '' : d.toLocaleDateString(undefined,{day:'2-digit',month:'short'}) + ', ' + d.toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'});
+    row.innerHTML = `
+      <div class="nm" title="${esc(s.id)}">${esc(s.name || s.id)}${latestState && latestState.sessionId === s.id ? ' <span class="badge ok" style="margin-left:4px">active</span>' : ''}</div>
+      <div class="meta">
+        <span>${s.chunkCount} chunk${s.chunkCount === 1 ? '' : 's'}</span>
+        <span style="color:var(--green)">${s.doneCount} ok</span>
+        ${s.failedCount ? `<span style="color:var(--red)">${s.failedCount} failed</span>` : ''}
+        <span>${esc(updated)}</span>
+      </div>
+      <div class="acts"></div>`;
+    const acts = row.querySelector('.acts');
+    const mk = (label, title, cls, fn) => {
+      const b = document.createElement('button');
+      b.className = 'btn-icon ' + (cls || ''); b.textContent = label; b.title = title; b.onclick = fn;
+      acts.appendChild(b); return b;
+    };
+    const continueBtn = mk('Continue', 'Continue this session', 'btn-sm continue-action', () => continueSession(currentCampaignId, s.id));
+    continueBtn.disabled = recordingStarting || isRecording;
+    acts.appendChild(Object.assign(document.createElement('span'), { className: 'grow' }));
+    mk('✎', 'Rename', '', async () => {
+      const name = window.prompt('Session name', s.name || '');
+      if (name === null) return;
+      try { await patchJson(`/api/campaigns/${currentCampaignId}/sessions/${s.id}`, { name }); $('sessionFeedback').textContent = 'Session renamed.'; }
+      catch (err) { $('sessionFeedback').textContent = 'Could not rename session: ' + err.message; }
+      await refreshSessions();
+    });
+    mk('📺', 'Open on the TV display', '', () => window.open(`/campaign/${currentCampaignId}/session/${s.id}/tv`, '_blank'));
+    mk('🔍', 'Inspect chunks (read-only)', '', () => openInspector(s));
+    mk('🗑', 'Delete session', 'btn-danger', () => openSessionDelete({ ...s, campaignId: currentCampaignId }));
+    list.appendChild(row);
+  }
+}
+
+async function openInspector(s) {
+  $('inspectorCard').style.display = '';
+  $('inspectorSessionLabel').textContent = s.name ? `${s.name} (${s.id})` : s.id;
+  const list = $('inspectorChunkList'); list.innerHTML = '';
+  const empty = $('inspectorChunkDetailEmpty'); empty.style.display=''; empty.textContent = 'Loading…';
+  $('inspectorDetailWrap').style.display = 'none';
+  try {
+    const data = await getJson(`/api/campaigns/${encodeURIComponent(currentCampaignId)}/sessions/${encodeURIComponent(s.id)}/chunks`);
+    const chunks = data.chunks || data || [];
+    if (!chunks.length) { empty.textContent = 'This session has no chunks yet.'; return; }
+    empty.textContent = 'Click a chunk to view its transcript, analysis, and image.';
+    for (const c of chunks) {
+      const b = document.createElement('button');
+      b.className = 'chunk-pill ' + (c.status || '');
+      b.textContent = (c.id || c.chunkId) + (c.imageUrl ? ' 🖼' : '');
+      b.title = c.error || (c.reason ? (c.reason.startsWith('skipped:') ? c.reason : `No new image: ${c.reason}`) : c.status);
+      b.onclick = async () => {
+        const detail = await getJson(`/api/campaigns/${encodeURIComponent(currentCampaignId)}/sessions/${encodeURIComponent(s.id)}/chunks/${encodeURIComponent(c.id || c.chunkId)}`);
+        $('inspectorChunkDetail').textContent = JSON.stringify(detail, null, 2);
+        $('inspectorDetailWrap').style.display = '';
+        empty.style.display = 'none';
+      };
+      list.appendChild(b);
+    }
+  } catch (err) { empty.textContent = 'Could not load session: ' + err.message; }
+}
+
+/* delete confirmation (real, destructive flow — session-delete.js) */
+const openSessionDelete = setupSessionDelete({
+  dialog: $('deleteSessionDialog'),
+  input: $('deleteSessionInput'),
+  confirm: $('confirmSessionDelete'),
+  cancel: $('cancelSessionDelete'),
+  label: $('deleteSessionLabel'),
+  error: $('deleteSessionError'),
+  remove: async s => {
+    const response = await fetch(`/api/campaigns/${encodeURIComponent(s.campaignId)}/sessions/${encodeURIComponent(s.id)}`, { method: 'DELETE' });
+    if (!response.ok) { const body = await response.json().catch(() => ({})); throw new Error(body.error || 'Could not delete the session. Please retry.'); }
+  },
+  onDeleted: async s => {
+    if (s) $('sessionFeedback').textContent = `Session "${s.name || s.id}" deleted.`;
+    sessionsRequest++;
+    $('campaignSelect').focus();
+    try {
+      const response = await fetch('/api/state');
+      if (response.ok) render(await response.json());
+      await refreshSessions();
+    } catch { $('sessionFeedback').textContent += ' Refresh the page to reload the session list.'; }
+  },
+});
+
+/* ---------- global settings ---------- */
+async function loadSettings() {
+  const s = await getJson('/api/settings');
+  const llmInput = $('settingLlmModel'), writerInput = $('settingPromptWriterModel'), sttInput = $('settingTranscriptionModel'),
+        imgInput = $('settingImageModel'), chunkInput = $('settingChunkDuration'), maxMinutesInput = $('settingMaxMinutesWithoutImage'), minChunkInput = $('settingMinChunkSeconds');
+  if (document.activeElement !== llmInput) llmInput.value = s.analystModel || s.openrouterModel || '';
+  if (document.activeElement !== writerInput) writerInput.value = s.promptWriterModel || '';
+  if (document.activeElement !== sttInput) sttInput.value = s.transcriptionModel;
+  if (document.activeElement !== imgInput) imgInput.value = s.imageModel;
+  if (document.activeElement !== chunkInput) chunkInput.value = s.audioChunkDurationSeconds;
+  if (document.activeElement !== maxMinutesInput) maxMinutesInput.value = s.maxMinutesWithoutImage ?? 25;
+  if (document.activeElement !== minChunkInput) minChunkInput.value = s.minChunkSeconds ?? 8;
+  $('llmProviderLabel').textContent = s.llmProvider ? `via ${s.llmProvider}` : '';
+  $('promptWriterProviderLabel').textContent = s.llmProvider ? `via ${s.llmProvider}` : '';
+  $('transcriptionProviderLabel').textContent = s.transcriptionProvider ? `via ${s.transcriptionProvider}` : '';
+}
+$('saveSettingsBtn').onclick = async () => {
+  const savedStatus = $('settingsSavedStatus');
+  const patch = {
+    analystModel: $('settingLlmModel').value.trim(),
+    promptWriterModel: $('settingPromptWriterModel').value.trim(),
+    transcriptionModel: $('settingTranscriptionModel').value.trim(),
+    imageModel: $('settingImageModel').value.trim(),
+    audioChunkDurationSeconds: Number($('settingChunkDuration').value),
+    maxMinutesWithoutImage: Number($('settingMaxMinutesWithoutImage').value),
+    minChunkSeconds: Number($('settingMinChunkSeconds').value),
+  };
+  savedStatus.textContent = 'Saving…';
+  const res = await fetch('/api/settings', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch) }).then(r => r.json());
+  if (res && res.ok === false) { savedStatus.textContent = 'Error: ' + res.error; return; }
+  savedStatus.textContent = 'Saved.';
+  await loadSettings();
+};
+
+/* ---------- live event stream ---------- */
+const connIndicator = $('connIndicator');
+let lastEventAt = 0;
+function setConnIndicator(text, cls) {
+  $('connText').textContent = text;
+  connIndicator.className = 'conn' + (cls ? ' ' + cls : '');
+}
+function connectEvents() {
+  const es = new EventSource('/events');
+  es.addEventListener('visual-state', event => {
+    if (JSON.parse(event.data).campaignId === currentCampaignId) refreshVisualReadiness();
+  });
+  es.addEventListener('open', () => refreshVisualReadiness());
+  es.onopen = () => setConnIndicator('Live', '');
+  es.onmessage = (e) => { lastEventAt = Date.now(); setConnIndicator('Live', ''); render(JSON.parse(e.data)); };
+  es.onerror = () => setConnIndicator('Reconnecting…', 'down');
+  setInterval(() => {
+    if (!lastEventAt) return;
+    const ageSeconds = (Date.now() - lastEventAt) / 1000;
+    if (ageSeconds > 15 && connIndicator.className.indexOf('down') === -1) setConnIndicator(`Stale (${Math.floor(ageSeconds)}s)`, 'stale');
+  }, 5000);
+}
+
+/* ---------- boot ---------- */
+async function boot() {
+  await loadCampaigns();
+  await loadSettings();
+  try { render(await getJson('/api/state')); } catch {}
+  refreshSessionsIfNeeded();
+}
+boot().then(connectEvents);
+setInterval(refreshSessions, 5000);
+</script>
+</body>
+</html>

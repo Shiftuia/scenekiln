@@ -1,0 +1,237 @@
+@import "tailwindcss";
+@import "@fontsource/cinzel/400.css";
+@import "@fontsource/cinzel/600.css";
+@import "@fontsource/eb-garamond/400.css";
+@import "@fontsource/eb-garamond/500-italic.css";
+@import "@fontsource-variable/inter";
+@import "@xyflow/react/dist/style.css";
+
+/*
+ * Dark-arcane design tokens — single source of truth for colour, type,
+ * radii, elevation, motion and texture. No component may hardcode a hex
+ * value, shadow, duration or easing curve outside this block (task 2 rule).
+ * Inlined here rather than a separate @import'ed file: Tailwind v4's
+ * @theme directive only reliably registers utilities when declared in the
+ * file Vite treats as the actual entry, not one reached via CSS @import
+ * (see tailwindlabs/tailwindcss#18966).
+ *
+ * Any theme variable declared inside @theme below (color, font, radius,
+ * shadow, duration, ease) is auto-exposed as a matching utility class
+ * (e.g. --color-surface-1 becomes bg-surface-1, text-surface-1,
+ * border-surface-1) and is also emitted as a plain :root custom property
+ * of the same name. Raw values below use a "raw-" prefix so @theme can
+ * reference them without colliding with the property name it defines.
+ */
+:root {
+  /* Ink surfaces — warm-brown undertone, never neutral grey and never pure black. */
+  --raw-ink-950: #0d0906;
+  --raw-ink-900: #14100b;
+  --raw-ink-800: #1d1710;
+  --raw-ink-700: #2a2118;
+  --raw-ink-600: #3a2e20;
+  --raw-ink-500: #4e3f2c;
+
+  /* Gold/brass — primary accent. */
+  --raw-gold-300: #ecd9a0;
+  --raw-gold-400: #d9b968;
+  --raw-gold-500: #c9a24b;
+  --raw-gold-600: #a8813a;
+
+  /* Ember/rust — secondary accent. */
+  --raw-ember-400: #d0713f;
+  --raw-ember-500: #b5502e;
+  --raw-ember-600: #8f3c22;
+
+  /* Text on ink surfaces. */
+  --raw-text-primary: #f1e6d2;
+  --raw-text-muted: #b9a98c;
+  --raw-text-faint: #8f826b;
+
+  /* Semantic state colours — reserved for meaning, never decoration. */
+  --raw-state-recording: #c0392b;
+  --raw-state-paused: #c9a24b;
+  --raw-state-error: #d1453d;
+  --raw-state-success: #4f9d69;
+
+  /* Entity-type colours for the seven fact-graph node kinds. */
+  --raw-entity-character: #d9b968;
+  --raw-entity-item: #8a6bbf;
+  --raw-entity-place: #4f8f8a;
+  --raw-entity-monster: #b5502e;
+  --raw-entity-event: #5b7aa6;
+  --raw-entity-faction: #a0446e;
+  --raw-entity-quest: #4a9d5f;
+
+  /* Elevation: layered shadow + faint inner light, not flat borders. */
+  --raw-shadow-raised-1: 0 1px 2px rgba(0, 0, 0, 0.4), 0 4px 10px rgba(0, 0, 0, 0.35);
+  --raw-shadow-raised-2: 0 2px 4px rgba(0, 0, 0, 0.45), 0 12px 28px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(236, 217, 160, 0.05);
+  --raw-shadow-glow-gold: 0 0 0 1px rgba(201, 162, 75, 0.4), 0 0 16px rgba(201, 162, 75, 0.35);
+  --raw-shadow-glow-ember: 0 0 0 1px rgba(181, 80, 46, 0.45), 0 0 16px rgba(181, 80, 46, 0.35);
+  --raw-shadow-glow-error: 0 0 0 1px rgba(209, 69, 61, 0.5), 0 0 16px rgba(209, 69, 61, 0.4);
+  --raw-shadow-glow-success: 0 0 0 1px rgba(79, 157, 105, 0.5), 0 0 16px rgba(79, 157, 105, 0.35);
+
+  /* Motion vocabulary. Fast = state feedback, base = default UI transitions,
+     slow = entrances, layout = graph relayout only. Mirrored in JS as
+     durations/eases in src/lib/motion.ts for Framer Motion consumers
+     (Framer Motion cannot read CSS custom properties as transition values). */
+  --raw-duration-fast: 150ms;
+  --raw-duration-base: 200ms;
+  --raw-duration-slow: 400ms;
+  --raw-duration-layout: 600ms;
+  --raw-ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+  --raw-ease-emphasized: cubic-bezier(0.2, 0, 0, 1);
+}
+
+@theme {
+  --color-ink-950: var(--raw-ink-950);
+  --color-surface-0: var(--raw-ink-950);
+  --color-surface-1: var(--raw-ink-900);
+  --color-surface-2: var(--raw-ink-800);
+  --color-surface-3: var(--raw-ink-700);
+  --color-surface-4: var(--raw-ink-600);
+  --color-surface-5: var(--raw-ink-500);
+
+  --color-accent: var(--raw-gold-500);
+  --color-accent-muted: var(--raw-gold-600);
+  --color-accent-strong: var(--raw-gold-400);
+  --color-accent-soft: var(--raw-gold-300);
+
+  --color-ember: var(--raw-ember-500);
+  --color-ember-muted: var(--raw-ember-600);
+  --color-ember-strong: var(--raw-ember-400);
+
+  --color-text-primary: var(--raw-text-primary);
+  --color-text-muted: var(--raw-text-muted);
+  --color-text-faint: var(--raw-text-faint);
+
+  --color-state-recording: var(--raw-state-recording);
+  --color-state-paused: var(--raw-state-paused);
+  --color-state-error: var(--raw-state-error);
+  --color-state-success: var(--raw-state-success);
+
+  --color-entity-character: var(--raw-entity-character);
+  --color-entity-item: var(--raw-entity-item);
+  --color-entity-place: var(--raw-entity-place);
+  --color-entity-monster: var(--raw-entity-monster);
+  --color-entity-event: var(--raw-entity-event);
+  --color-entity-faction: var(--raw-entity-faction);
+  --color-entity-quest: var(--raw-entity-quest);
+
+  --font-display: "Cinzel", "Times New Roman", serif;
+  --font-serif: "EB Garamond", Georgia, serif;
+  --font-sans: "Inter Variable", "Inter", system-ui, sans-serif;
+
+  --radius-sm: 0.25rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1.25rem;
+
+  --shadow-raised-1: var(--raw-shadow-raised-1);
+  --shadow-raised-2: var(--raw-shadow-raised-2);
+  --shadow-glow-gold: var(--raw-shadow-glow-gold);
+  --shadow-glow-ember: var(--raw-shadow-glow-ember);
+  --shadow-glow-error: var(--raw-shadow-glow-error);
+  --shadow-glow-success: var(--raw-shadow-glow-success);
+
+  --duration-fast: var(--raw-duration-fast);
+  --duration-base: var(--raw-duration-base);
+  --duration-slow: var(--raw-duration-slow);
+  --duration-layout: var(--raw-duration-layout);
+  --ease-standard: var(--raw-ease-standard);
+  --ease-emphasized: var(--raw-ease-emphasized);
+}
+
+/*
+ * Convenience aliases matching the pre-rename names, for any raw CSS/inline
+ * SVG/canvas code that needs a plain value without going through Tailwind
+ * utilities (e.g. Slider's accent-color, ::selection below).
+ */
+:root {
+  --ink-950: var(--raw-ink-950);
+  --ink-900: var(--raw-ink-900);
+  --ink-500: var(--raw-ink-500);
+  --gold-400: var(--raw-gold-400);
+  --gold-500: var(--raw-gold-500);
+  --gold-600: var(--raw-gold-600);
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+  }
+
+  body {
+    @apply bg-surface-0 text-text-primary font-sans antialiased;
+    /*
+     * Subtle noise grain over the flat ink base so large surfaces read as a
+     * material, not a flat fill. Inline SVG turbulence keeps this a single
+     * CSS rule with no image asset to ship or cache-bust.
+     */
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.05'/%3E%3C/svg%3E");
+    background-repeat: repeat;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply font-display;
+  }
+
+  /* Visible, on-theme focus ring on every interactive element — never removed. */
+  :focus-visible {
+    outline: 2px solid var(--gold-400);
+    outline-offset: 2px;
+    border-radius: var(--radius-sm);
+  }
+
+  ::selection {
+    background: var(--gold-600);
+    color: var(--ink-950);
+  }
+
+  /* Themed scrollbar (Firefox + WebKit) instead of the OS default. */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--ink-500) var(--ink-900);
+  }
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: var(--ink-900);
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--ink-500);
+    border-radius: var(--radius-md);
+    border: 2px solid var(--ink-900);
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--gold-600);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.001ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.001ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+
+  /* Phone tap-target floor (task: responsive audit). Native buttons/links
+     below 44px cost nothing to grow via min-height/min-width — avoids
+     touching every component's spacing by hand, and growth-only (min-*)
+     can't shrink anything that was already fine. */
+  @media (max-width: 480px) {
+    button,
+    a[href] {
+      min-height: 44px;
+      min-width: 44px;
+    }
+  }
+}

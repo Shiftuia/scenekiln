@@ -1,0 +1,11 @@
+Copyright (c) 2026 Dmitrii Osipov
+Licensed under the Functional Source License, Version 1.1, ALv2 Future
+License (FSL-1.1-Apache-2.0). See LICENSE. Each version converts to
+Apache License 2.0 on the second anniversary of its release.
+
+This project bundles third-party components under their own permissive
+licenses:
+- swagger-ui (swagger-ui/) — Apache License 2.0. See
+  https://github.com/swagger-api/swagger-ui/blob/master/LICENSE
+- @fontsource/cinzel, @fontsource/eb-garamond, @fontsource-variable/inter
+  — SIL Open Font License 1.1.
