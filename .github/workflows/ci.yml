@@ -21,6 +21,8 @@ jobs:
       # ubuntu-latest doesn't ship it, so those tests fail without this.
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - run: npm ci
+      # The full suite also includes browser tests.
+      - run: npx playwright install --with-deps chromium
       # strictness gate. `build` already typechecks the
       # server, but not public-src (it emits via vite), so run both configs
       # explicitly to keep the frontend under the same compiler options.
@@ -34,9 +36,11 @@ jobs:
       # local dev, no GitHub Actions `services:` block needed. The Docker
       # daemon on ubuntu-latest runners is already available for this.
       # test:coverage runs the exact same suite as npm test, instrumented;
-      # coverage is report-only (never gates the build), so this single run
-      # replaces what used to be two full suite runs.
-      - run: npm run test:coverage | tee -a "$GITHUB_STEP_SUMMARY"
+      # coverage percentages are report-only; test failures still fail CI.
+      # This single run replaces what used to be two full suite runs.
+      - run: |
+          set -o pipefail
+          npm run test:coverage | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Coverage by area
         if: always()
         run: |
