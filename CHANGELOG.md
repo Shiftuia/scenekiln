@@ -10,7 +10,7 @@ same commit/PR that ships it.
 
 ## [Unreleased]
 
-- Stabilized the session-rehydration retry regression test by waiting for upload processing to drain before simulating eviction; an upload still in flight correctly deduplicates Retry.
+- Stabilized recording regression tests by waiting for processing and database writes before simulating eviction or a watchdog disconnect. Browser-test cleanup now stops recording timers even on failure.
 
 - Replaced campaign-derived names and player labels in sample prompts, fixtures, UI examples and documentation with fictional examples for the public source release. Historical migration comments are anonymized; every SQL statement and runtime campaign record is unchanged.
 

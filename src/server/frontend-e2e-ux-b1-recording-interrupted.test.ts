@@ -71,6 +71,8 @@ test("Playwright E2E: tab closed mid-recording shows one interrupted state; Resu
   };
   const image: ImageProvider = { async generateImage() { return { imageBuffer: Buffer.from("fake-png"), mimeType: "image/png" }; } };
 
+  let resolveFirstChunkDrained: () => void = () => {};
+  const firstChunkDrained = new Promise<void>((resolve) => { resolveFirstChunkDrained = resolve; });
   const controllers = new Map<string, RecordingController>();
   function getController(cId: string): RecordingController {
     let controller = controllers.get(cId);
@@ -88,6 +90,7 @@ test("Playwright E2E: tab closed mid-recording shows one interrupted state; Resu
         // production's lifecycleWatchdogOwnsDisconnect wiring so this test
         // exercises the same beginRecording() carve-out UX-B1 added.
         lifecycleWatchdogOwnsDisconnect: true,
+        onQueueDrained: () => resolveFirstChunkDrained(),
       });
       controllers.set(cId, controller);
     }
@@ -187,6 +190,11 @@ test("Playwright E2E: tab closed mid-recording shows one interrupted state; Resu
       const state = await fetch(`/api/state?campaignId=${id}`).then((r) => r.json());
       return state.chunks?.some((chunk: { id: string; status: string }) => chunk.id === "chunk-001" && chunk.status === "DONE");
     }, campaignId, { timeout: 15000 });
+    // DONE can be visible while the processor still has session writes to
+    // finish. Let those writes settle before forcing the watchdog clock;
+    // otherwise a late ACTIVE write can undo the simulated disconnect.
+    await firstChunkDrained;
+    await sessions.get(campaignId).flush();
 
     // --- Tab death: close without any clean stop/pagehide signal reaching
     // the server. Playwright's page.close() fires a normal pagehide, which
@@ -226,7 +234,10 @@ test("Playwright E2E: tab closed mid-recording shows one interrupted state; Resu
     // The contradictory old pairing must not be on screen at the same time.
     assert.equal(await page2.locator("text=● REC").count(), 0, "No stale 'REC' indicator alongside the interrupted banner");
 
+    const resumed = page2.waitForResponse((response) => response.url().endsWith(`/sessions/${sessions.get(campaignId).sessionId}/recording/start`) && response.request().method() === "POST");
     await resumeBtn.click();
+    const resumeResponse = await resumed;
+    assert.equal(resumeResponse.status(), 200, await resumeResponse.text());
     await page2.waitForSelector("text=● REC", { timeout: 15000 });
 
     // Cut a second chunk post-resume: must be chunk-002 in the SAME
@@ -243,6 +254,8 @@ test("Playwright E2E: tab closed mid-recording shows one interrupted state; Resu
     await page2.waitForSelector("text=○ Not recording", { timeout: 5000 });
   } finally {
     if (browser) await browser.close();
+    for (const controller of controllers.values()) controller.stopRecording();
+    await sessions.get(campaignId).flush();
     server.closeAllConnections();
     await new Promise<void>((resolve, reject) => server.close((err) => (err ? reject(err) : resolve())));
     await rm(dir, { recursive: true, force: true });
