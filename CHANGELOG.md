@@ -10,6 +10,8 @@ same commit/PR that ships it.
 
 ## [Unreleased]
 
+- Stabilized the session-rehydration retry regression test by waiting for upload processing to drain before simulating eviction; an upload still in flight correctly deduplicates Retry.
+
 - Replaced campaign-derived names and player labels in sample prompts, fixtures, UI examples and documentation with fictional examples for the public source release. Historical migration comments are anonymized; every SQL statement and runtime campaign record is unchanged.
 
 - Knowledge v2 cards page showed only 32 of 83 entities: `GET /knowledge/core` returned `renderCore()`'s LLM-prompt-budgeted entity/thread list (trimmed to `KNOWLEDGE_CORE_MAX_TOKENS`) straight to the UI, so the cards page, type filter counters, and "Pinned & recent" section all silently dropped any entity that didn't fit the Q&A context budget. The route now returns every non-merged entity/thread for the UI (`getActiveCoreEntities`/`getCoreThreads`) alongside the separate budgeted `markdown`/`tokenCount` for the prompt — `renderCore()` itself is untouched and still trims for Q&A. Also fixed a related "Pinned & recent" bug: `core_entities`/`core_threads` session-id FK columns are Postgres BIGINT, which node-pg returns as strings; `last_session_id` leaked as a string from every storage read, so the UI's `last_session_id === newestSession` strict-equality "recent" check against a real `number` from `Math.max()` never matched — pinned items showed, nothing else ever did. Storage layer now normalizes every session-id column to `number | null` at the query boundary.

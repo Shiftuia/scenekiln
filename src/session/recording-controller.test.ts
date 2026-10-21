@@ -585,18 +585,30 @@ test("regression (session soft-delete card follow-up): a controller built with g
 
 test("PIPE-03: retryChunk throws Unknown chunk if session is not rehydrated after eviction, and succeeds once ensureSessionLoaded rehydrates it", async () => {
   const dir = await mkdtemp(path.join(tmpdir(), "dnd-retry-evict-"));
+  let controller: RecordingController | undefined;
   try {
     const pool = await testPool();
     const campaignMgr = new CampaignManager(pool, dir);
     const campaignId = (await campaignMgr.createCampaign("Retry Evict Regression Test")).id;
     let sessions = new SessionRegistry(pool, dir, 10);
-    const controller = new RecordingController({ getSession: () => sessions.get(campaignId), getProcessorDeps: processorDeps });
+    let resolveDrained: () => void = () => {};
+    const nextDrain = () => new Promise<void>((resolve) => { resolveDrained = resolve; });
+    controller = new RecordingController({
+      getSession: () => sessions.get(campaignId),
+      getProcessorDeps: processorDeps,
+      onQueueDrained: () => resolveDrained(),
+    });
 
     await sessions.get(campaignId).startNew(campaignId, 10);
     const sessionId = sessions.get(campaignId).sessionId!;
     controller.beginRecording(campaignId, sessionId);
+    const uploadDrained = nextDrain();
     const { chunkId } = await controller.uploadChunk(campaignId, sessionId, Buffer.from("retry-bytes"), "audio/webm", "loc-001");
     assert.equal(chunkId, "chunk-001");
+    // Evict only after processing settles. An in-flight upload correctly
+    // deduplicates Retry, independently of whether the session was rehydrated.
+    await uploadDrained;
+    await sessions.get(campaignId).flush();
 
     // Simulate process restart or eviction: fresh registry without loaded session
     sessions = new SessionRegistry(pool, dir, 10);
@@ -613,9 +625,14 @@ test("PIPE-03: retryChunk throws Unknown chunk if session is not rehydrated afte
     assert.ok(active);
     await sessions.get(campaignId).rehydrate(campaignId, active.slug);
 
+    const retryDrained = nextDrain();
     const retried = await controller.retryChunk(chunkId);
     assert.equal(retried.queued, true, "retryChunk must succeed once session is loaded");
+    await retryDrained;
+    controller.stopRecording();
+    await sessions.get(campaignId).flush();
   } finally {
+    controller?.stopRecording();
     await rm(dir, { recursive: true, force: true });
   }
 });
