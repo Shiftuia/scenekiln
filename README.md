@@ -107,6 +107,23 @@ docker compose up -d postgres     # or point DATABASE_URL at your own
 npm run dev
 ```
 
+### Deploy on the maintainer's host (secrets)
+
+`.env` is never committed in this repo — it is gitignored and lives on the
+host with mode 600. On the maintainer's host the live file is kept
+encrypted (sops + age) in the private service catalog repo, so a fresh
+clone restores it instead of hand-copying `.env.example`:
+
+```bash
+~/dev/services/_maintenance/secrets/sops-secrets.sh decrypt scenekiln
+cd ~/dev/services/scenekiln && docker compose up -d --build
+```
+
+Changing a value: edit the live `.env`, then
+`~/dev/services/_maintenance/secrets/sops-secrets.sh encrypt scenekiln` and
+commit the changed ciphertext in the catalog repo — that commit is the
+change record. Credential rotation needs the owner's approval.
+
 ## Using it
 
 1. **Create a campaign** and add the characters to its roster (name, a short
