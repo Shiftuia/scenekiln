@@ -20,6 +20,7 @@ services:
     ports:
       - "${BIND_ADDR:-127.0.0.1}:${PORT:-9004}:9004"
     networks:
+      - scenekiln
       - database
     # Measured idle RSS ~180MB; headroom for chunk-processing/image-generation
     # bursts on a shared 7GB host. oom_score_adj outbids
@@ -56,6 +57,9 @@ services:
     # against the same Postgres the app uses, without exposing it on the LAN.
     ports:
       - "127.0.0.1:5432:5432"
+    # Private app-only hop: nothing but the scenekiln app may reach Postgres.
+    # Internal means no gateway and no outbound NAT, so the DB is not
+    # reachable from any other container or from outside.
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-dnd_helper} -d ${POSTGRES_DB:-dnd_helper}"]
       interval: 10s
@@ -69,4 +73,8 @@ services:
     oom_score_adj: ${POSTGRES_OOM_SCORE_ADJ:--500}
 
 networks:
+  scenekiln:
+    name: scenekiln
+    driver: bridge
   database:
+    internal: true
