@@ -8,12 +8,16 @@
 # (RFC 8375); replace it with your own domain or mDNS name.
 #
 # Self-host mode has no login of its own (see README). If this Traefik router
-# is reachable from more than loopback, put basic auth in front of it: define
-# a basicAuth middleware in your Traefik file provider, then attach it to BOTH
-# routers with one label each (keep the label names matching your middleware).
+# is reachable from more than loopback, restrict it: define a middleware in
+# your Traefik file provider, then attach it to BOTH routers with one label
+# each (keep the label names matching your middleware). For a LAN-only
+# install, an ipAllowList on your home subnet keeps the app password-free
+# inside the LAN and answers 403 to everything else (match the TCP peer, no
+# ipStrategy, so a forged X-Forwarded-For cannot pass). A basicAuth
+# middleware works the same way if you want a password instead.
 #
-#   - "traefik.http.routers.scenekiln.middlewares=my-lan-auth@file"
-#   - "traefik.http.routers.scenekiln-secure.middlewares=my-lan-auth@file"
+#   - "traefik.http.routers.scenekiln.middlewares=my-lan-only@file"
+#   - "traefik.http.routers.scenekiln-secure.middlewares=my-lan-only@file"
 services:
   scenekiln:
     ports: []

@@ -91,7 +91,9 @@ directly. For Traefik/Caddy/nginx, add a `docker-compose.override.yml`
 (gitignored, picked up automatically by `docker compose up`; see
 `docker-compose.override.example.yml` for a Traefik example) instead of
 editing the base file, and set `BIND_ADDR=127.0.0.1` in `.env` so the port
-is only reachable through the proxy.
+is only reachable through the proxy. Restrict the proxy route too: a
+source-IP allowlist on your home subnet (no password inside the LAN, 403
+otherwise) or basic auth; the example file shows where the middleware goes.
 
 **Data ownership (Docker).** The container runs as an unprivileged `node`
 user (UID/GID 1000 by default) instead of root, so everything it writes
