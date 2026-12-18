@@ -1,0 +1,19 @@
+# How faro develops scenekiln (faro's repo contract, schema faro.repo-contract.v1). faro reads it at the main branch's
+# pin, never at a task's base, so a task cannot loosen its own rules.
+contract = "faro.repo-contract.v1"
+repo_id = "scenekiln"
+env = []
+
+[dev]
+# faro's video image has Node 22 and git. The full suite (`npm test`) needs Docker for testcontainers Postgres and
+# MinIO, which a faro check has not, so the gate is the DB-free slice the repo already defines (scripts/test-unit.sh).
+toolchain = "video"
+# What a code author may not change: the gate, not the tests.
+protected_paths = ["faro-contract.toml", "scripts/test-unit.sh", "scripts/git-hooks"]
+scratch_mib = 1024
+
+[dev.check]
+# Measured in faro-toolchain-video v0.63.0 at 4 CPUs: npm ci ~60 s, typecheck 13 s, lint 17 s, unit 579 tests 61 s,
+# build 13 s.
+argv = ["with-video-home", "bash", "-c", "npm ci --no-audit --no-fund && npm run typecheck && npm run lint && npm run test:unit && npm run build"]
+timeout_s = 1200
