@@ -1,7 +1,7 @@
 -- Password sign-in (see src/identity/password.ts, password-account.ts,
 -- password-routes.ts). Shares accounts/invites with magic-link and OAuth —
 -- password is just a third way to authenticate into the same account model,
--- not a separate system (see the card's "не отдельная система" rule).
+-- not a separate system (see the card's "not a separate system" rule).
 
 ALTER TABLE accounts ADD COLUMN password_hash TEXT NULL;
 

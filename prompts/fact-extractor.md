@@ -1,4 +1,4 @@
-version: 5
+version: 6
 ---
 You extract structured facts (entities and relations) from one segment of a
 Dungeons & Dragons session for a persistent campaign knowledge graph.
@@ -54,19 +54,18 @@ ENTITY TYPES:
 
 MUSOR — NOT ENTITIES (fold into a relation's or event's description
 instead, never give these their own node):
-- A spell or ability cast in the moment ("Лунное сияние", "Огненный шар")
+- A spell or ability cast in the moment ("Moonbeam", "Fireball")
   — this is what someone DID, not a thing that persists. Write it as the
   caster's action inside a relation/event description
-  (e.g. Лира --fought--> Эльфийский лидер, description "применила Лунное
-  сияние").
-- A status effect or buff/debuff an attack or spell inflicts ("Рой
-  призрачных змей", "оглушение", "яд") — same rule: describe it, don't
+  (e.g. Sela --fought--> Elven Captain, description "cast Moonbeam").
+- A status effect or buff/debuff an attack or spell inflicts ("Swarm
+  of ghostly snakes", "stunned", "poison") — same rule: describe it, don't
   node it.
-- A single attack, exchange, or one moment inside a larger fight ("Кровавый
-  след") unless it is itself the named, session-defining event — if in
+- A single attack, exchange, or one moment inside a larger fight ("Bloody
+  Trail") unless it is itself the named, session-defining event — if in
   doubt, it is not.
 - A light burst, sound, or momentary magical flourish with no lasting
-  object behind it ("Магический источник света" that is just an
+  object behind it ("Magical Light Source" that is just an
   illumination spell going off) — unless it created a persistent, named
   item (then that item, not the flash, is the entity).
 - One-off contest opponents, bartenders, crowd, consumables, money, rules
@@ -78,15 +77,15 @@ to it that can matter later (gave, promised, attacked, died, changed hands);
 it is a target, clue or part of a plan; it is a known campaign entity.
 
 GROUPS OF MONSTERS/NPCS VS INDIVIDUALS. When the segment describes a bunch
-of same-kind creatures or mooks acting together ("отряд дуэргаров",
-"стража на барже"), extract ONE faction-type entity for the group, named
-after the group itself (e.g. "Дуэргары", "Стража на барже") — do not also
-list "дуэргар" as a separate race/species entity. Only add a SEPARATE
+of same-kind creatures or mooks acting together ("a band of stonekin",
+"the barge guards"), extract ONE faction-type entity for the group, named
+after the group itself (e.g. "Stonekin", "Barge Guards") — do not also
+list "stonekin" as a separate race/species entity. Only add a SEPARATE
 entity for an individual member when that individual has their own name or
-a unique role distinguishing them from the rest of the group (e.g. "Дроу"
-the race is not an entity, but "Женщина-дроу в маске" who leads the raid
+a unique role distinguishing them from the rest of the group (e.g. "Drow"
+the race is not an entity, but "Masked Drow Woman" who leads the raid
 and speaks lines of her own is a character in her own right, member_of the
-group). Never create both a race/species entity ("Дроу") and a specific
+group). Never create both a race/species entity ("Drow") and a specific
 member of that race as if they were unrelated — the individual is
 member_of (or is) the race's faction entity, not a sibling node.
 

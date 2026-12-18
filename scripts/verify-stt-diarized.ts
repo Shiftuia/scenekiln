@@ -14,8 +14,8 @@ const stt = new OpenRouterDiarizedTranscriptionProvider(config.openrouterApiKey,
 });
 const llm = new OpenRouterProvider(config.openrouterApiKey, () => config.openrouterModel);
 const campaign = JSON.parse(await readFile("data/campaigns/001-campaign/campaign.json", "utf-8"));
-const gm = campaign.characters.find((c: { name: string }) => c.name === "Ведущий");
-const party = campaign.characters.filter((c: { name: string }) => c.name !== "Ведущий");
+const gm = campaign.characters.find((c: { name: string }) => c.name === "Game Master");
+const party = campaign.characters.filter((c: { name: string }) => c.name !== "Game Master");
 
 for (const n of nums) {
   const audioPath = `${SESSION}/audio/chunk-${n}.webm`;

@@ -4,7 +4,7 @@ import { makeStoryStage, StoryLogSchema, STORY_MAX_TOKENS } from "./story.stage.
 import { runStage } from "../core/runner.js";
 import type { LLMCompletionRequest } from "../../llm/provider.js";
 
-const story = StoryLogSchema.parse({ speakers: [{ speaker: "Speaker 0", character: "Борин", confidence: "high" }], events: [{ who: ["Борин"], action: "передал кольцо", target: "Искра", where: null, kind: "gave", confidence: "medium" }], new_entities: [], meta_ignored: false });
+const story = StoryLogSchema.parse({ speakers: [{ speaker: "Speaker 0", character: "Tobin", confidence: "high" }], events: [{ who: ["Tobin"], action: "handed over the ring", target: "Mira", where: null, kind: "gave", confidence: "medium" }], new_entities: [], meta_ignored: false });
 
 test("an invalid event field (bad confidence enum) is coerced to a safe default via lenient coercion, not failed, and the model is called only once (no repeat call)", async () => {
   const writes: { status: string; error: string }[] = [];
@@ -44,13 +44,13 @@ test("a response truncated mid-speaker (missing confidence on speakers[0], no ev
 test("story stage uses transcript and previous story, returns validated events and provider cost", async () => {
   let request: LLMCompletionRequest | undefined;
   const stage = makeStoryStage({ name: "story", version: "1", text: "Only world events" });
-  const result = await stage.run({ transcript: "[00:01] Speaker 0: Передаю кольцо Искре", roster: [{ name: "Борин", description: "воин" }], location: "Облачная Гавань", previous: { ...story, events: [] }, language: "ru", model: "google/gemini-3.1-flash-lite" }, {
+  const result = await stage.run({ transcript: "[00:01] Speaker 0: I hand the ring to Mira", roster: [{ name: "Tobin", description: "warrior" }], location: "Greywater", previous: { ...story, events: [] }, language: "ru", model: "google/gemini-3.1-flash-lite" }, {
     llm: { async complete(req) { request = req; req.onUsage?.({ model: req.model!, costUsd: 0.001 }); return JSON.stringify(story); } },
     resolveModel: () => undefined, logger: () => undefined, now: () => new Date(),
   });
   assert.equal(result.output.events[0].confidence, "medium");
   assert.equal(result.costUsd, 0.001);
-  assert.match(request!.user, /Передаю кольцо Искре/);
+  assert.match(request!.user, /I hand the ring to Mira/);
   assert.match(request!.user, /PREVIOUS CHUNK STORY/);
   assert.ok(request!.jsonSchema);
   assert.equal(stage.pipeline, "chunk");
@@ -68,9 +68,9 @@ test("story schema still caps events at a high ceiling (30) to bound a single ma
 });
 
 test("story schema accepts present and defaults it to undefined when the model/old saved row omits it (back-compat)", () => {
-  const withPresent = StoryLogSchema.safeParse({ ...story, present: ["Борин", "Искра"] });
+  const withPresent = StoryLogSchema.safeParse({ ...story, present: ["Tobin", "Mira"] });
   assert.equal(withPresent.success, true);
-  assert.deepEqual(withPresent.success && withPresent.data.present, ["Борин", "Искра"]);
+  assert.deepEqual(withPresent.success && withPresent.data.present, ["Tobin", "Mira"]);
   const withoutPresent = StoryLogSchema.safeParse(story);
   assert.equal(withoutPresent.success, true);
   assert.equal(withoutPresent.success && withoutPresent.data.present, undefined);
@@ -88,7 +88,7 @@ test("story stage coerces an out-of-vocabulary new_entities.type instead of thro
 });
 
 test("§2: a low-confidence speaker->character guess is nulled out, not carried through as a named character", async () => {
-  const rawWithLowGuess = JSON.stringify({ ...story, speakers: [{ speaker: "Speaker 0", character: "Борин", confidence: "low" }] });
+  const rawWithLowGuess = JSON.stringify({ ...story, speakers: [{ speaker: "Speaker 0", character: "Tobin", confidence: "low" }] });
   const stage = makeStoryStage({ name: "story", version: "1", text: "Only world events" });
   const result = await stage.run({ transcript: "t", roster: [], location: "", language: "en", model: "m" }, {
     llm: { async complete() { return rawWithLowGuess; } },
@@ -104,7 +104,7 @@ test("a medium/high confidence speaker guess is left untouched", async () => {
     llm: { async complete() { return JSON.stringify(story); } },
     resolveModel: () => undefined, logger: () => undefined, now: () => new Date(),
   });
-  assert.equal(result.output.speakers[0].character, "Борин");
+  assert.equal(result.output.speakers[0].character, "Tobin");
 });
 
 test("§1: the story request's maxTokens is the measured STORY_MAX_TOKENS constant, not a bare literal that drifts silently from the schema's 30-event ceiling", async () => {

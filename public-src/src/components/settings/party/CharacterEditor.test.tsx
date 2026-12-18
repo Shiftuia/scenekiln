@@ -36,7 +36,7 @@ const initialCharacter = {
 
 const references = [
   { id: "new", url: "/media/campaign-1/refs/new.jpg", source: "generated" as const, model: "seedream-5-0-lite", stylePresetId: "cinematic", createdAt: "2026-09-26T08:00:00.000Z", active: false },
-  { id: "old", url: "/media/campaign-1/refs/old.jpg", source: "uploaded" as const, createdAt: "2026-09-25T08:00:00.000Z", active: true },
+  { id: "old", url: "/media/campaign-1/refs/old.jpg", source: "uploaded" as const, createdAt: "2026-01-15T08:00:00.000Z", active: true },
 ];
 
 function Harness({ onUploadResponse }: { onUploadResponse?: () => Promise<Response> | Response }) {

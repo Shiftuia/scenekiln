@@ -39,12 +39,12 @@ test("extractAndReduce runs one map call per chunk then a single reduce call, me
       fact_extraction: () => {
         mapCalls++;
         return JSON.stringify({
-          entities: [{ name: "Борин", type: "character", description: "a warrior" }],
+          entities: [{ name: "Mira", type: "character", description: "a warrior" }],
           relations: [],
         });
       },
       fact_reduction: JSON.stringify({
-        nodes: [{ tempName: "Борин", matchedNodeId: null, type: "character", aliases: [], description: "a warrior" }],
+        nodes: [{ tempName: "Mira", matchedNodeId: null, type: "character", aliases: [], description: "a warrior" }],
         edges: [],
       }),
     });
@@ -56,7 +56,7 @@ test("extractAndReduce runs one map call per chunk then a single reduce call, me
 
     assert.equal(mapCalls, 2);
     assert.equal(graph.nodes.length, 1);
-    assert.equal(graph.nodes[0].name, "Борин");
+    assert.equal(graph.nodes[0].name, "Mira");
     assert.equal(graph.nodes[0].firstSeenSessionId, "s1");
 
     const reloaded = await manager.load(campaignId);
@@ -102,12 +102,12 @@ test("extractAndReduce with zero chunks is a no-op (no LLM calls, existing graph
 test("reduce step resolves coreference: a proposal matching an existing node id reuses it instead of duplicating", async () => {
   await withCampaign(async (manager) => {
     const existingGraph: CampaignGraph = {
-      nodes: [{ id: "n1", type: "character", name: "Борин", aliases: ["он", "воин"], description: "a warrior", firstSeenSessionId: "s0", updatedAt: "2026-01-01T00:00:00.000Z" }],
+      nodes: [{ id: "n1", type: "character", name: "Mira", aliases: ["he", "the warrior"], description: "a warrior", firstSeenSessionId: "s0", updatedAt: "2026-01-01T00:00:00.000Z" }],
       edges: [],
     };
     const llm = scriptedLlm({
       fact_reduction: JSON.stringify({
-        nodes: [{ tempName: "он", matchedNodeId: "n1", type: "character", aliases: ["он"], description: "a warrior" }],
+        nodes: [{ tempName: "he", matchedNodeId: "n1", type: "character", aliases: ["he"], description: "a warrior" }],
         edges: [],
       }),
     });
@@ -116,7 +116,7 @@ test("reduce step resolves coreference: a proposal matching an existing node id 
     const { nodes, edges } = await reduceSessionFacts(
       llm,
       existingGraph,
-      [{ chunkId: "chunk-001", name: "он", type: "character", description: "picked up a sword" }],
+      [{ chunkId: "chunk-001", name: "he", type: "character", description: "picked up a sword" }],
       [],
       "s1",
       reducer,
@@ -133,18 +133,18 @@ test("reduce step appends a superseding edge rather than mutating the original e
   await withCampaign(async (manager) => {
     const existingGraph: CampaignGraph = {
       nodes: [
-        { id: "n1", type: "character", name: "Борин", aliases: [], description: "a warrior", firstSeenSessionId: "s0", updatedAt: "2026-01-01T00:00:00.000Z" },
+        { id: "n1", type: "character", name: "Mira", aliases: [], description: "a warrior", firstSeenSessionId: "s0", updatedAt: "2026-01-01T00:00:00.000Z" },
         { id: "n2", type: "item", name: "Sword", aliases: [], description: "a sword", firstSeenSessionId: "s0", updatedAt: "2026-01-01T00:00:00.000Z" },
       ],
-      edges: [{ id: "e1", type: "owns", fromId: "n1", toId: "n2", description: "Борин owns the sword", sessionId: "s0", createdAt: "2026-01-01T00:00:00.000Z" }],
+      edges: [{ id: "e1", type: "owns", fromId: "n1", toId: "n2", description: "Mira owns the sword", sessionId: "s0", createdAt: "2026-01-01T00:00:00.000Z" }],
     };
     const llm = scriptedLlm({
       fact_reduction: JSON.stringify({
         nodes: [
-          { tempName: "Борин", matchedNodeId: "n1", type: "character", aliases: [], description: "a warrior" },
+          { tempName: "Mira", matchedNodeId: "n1", type: "character", aliases: [], description: "a warrior" },
           { tempName: "Sword", matchedNodeId: "n2", type: "item", aliases: [], description: "a sword" },
         ],
-        edges: [{ type: "lost", fromTempName: "Борин", toTempName: "Sword", description: "Борин lost the sword in a river" }],
+        edges: [{ type: "lost", fromTempName: "Mira", toTempName: "Sword", description: "Mira lost the sword in a river" }],
       }),
     });
     const { reducer } = getFactPrompts();
@@ -153,7 +153,7 @@ test("reduce step appends a superseding edge rather than mutating the original e
       llm,
       existingGraph,
       [],
-      [{ chunkId: "chunk-005", type: "lost", from: "Борин", to: "Sword", description: "lost in a river", when: "now", certainty: "stated" }],
+      [{ chunkId: "chunk-005", type: "lost", from: "Mira", to: "Sword", description: "lost in a river", when: "now", certainty: "stated" }],
       "s1",
       reducer,
       undefined,
@@ -175,8 +175,8 @@ test("reduce step drops an edge whose endpoint temp-name was not also listed in 
   await withCampaign(async (manager) => {
     const llm = scriptedLlm({
       fact_reduction: JSON.stringify({
-        nodes: [{ tempName: "Борин", matchedNodeId: null, type: "character", aliases: [], description: "a warrior" }],
-        edges: [{ type: "owns", fromTempName: "Борин", toTempName: "Ghost Sword", description: "dangling reference" }],
+        nodes: [{ tempName: "Mira", matchedNodeId: null, type: "character", aliases: [], description: "a warrior" }],
+        edges: [{ type: "owns", fromTempName: "Mira", toTempName: "Ghost Sword", description: "dangling reference" }],
       }),
     });
     const { reducer } = getFactPrompts();
@@ -184,8 +184,8 @@ test("reduce step drops an edge whose endpoint temp-name was not also listed in 
     const { nodes, edges } = await reduceSessionFacts(
       llm,
       { nodes: [], edges: [] },
-      [{ chunkId: "chunk-001", name: "Борин", type: "character", description: "a warrior" }],
-      [{ chunkId: "chunk-001", type: "owns", from: "Борин", to: "Ghost Sword", description: "dangling", when: "now", certainty: "stated" }],
+      [{ chunkId: "chunk-001", name: "Mira", type: "character", description: "a warrior" }],
+      [{ chunkId: "chunk-001", type: "owns", from: "Mira", to: "Ghost Sword", description: "dangling", when: "now", certainty: "stated" }],
       "s1",
       reducer,
       undefined,
@@ -197,17 +197,17 @@ test("reduce step drops an edge whose endpoint temp-name was not also listed in 
   });
 });
 
-test("reduce step drops a member_of edge pointing the wrong way (faction member_of character) instead of merging it (2026-09-25 graph had mutual Дуэргары/Речной Певец member_of)", async () => {
+test("reduce step drops a member_of edge pointing the wrong way (faction member_of character) instead of merging it (real graphs have shown mutual faction/character member_of)", async () => {
   await withCampaign(async (manager) => {
     const llm = scriptedLlm({
       fact_reduction: JSON.stringify({
         nodes: [
-          { tempName: "Речной Певец", matchedNodeId: null, type: "character", aliases: [], description: "a traveler" },
-          { tempName: "Дуэргары", matchedNodeId: null, type: "faction", aliases: [], description: "a group of duergar" },
+          { tempName: "Old Harl", matchedNodeId: null, type: "character", aliases: [], description: "a traveler" },
+          { tempName: "Lantern Guild", matchedNodeId: null, type: "faction", aliases: [], description: "a guild of lamplighters" },
         ],
         edges: [
-          { type: "member_of", fromTempName: "Речной Певец", toTempName: "Дуэргары", description: "valid: character joins faction" },
-          { type: "member_of", fromTempName: "Дуэргары", toTempName: "Речной Певец", description: "backwards: faction member_of character" },
+          { type: "member_of", fromTempName: "Old Harl", toTempName: "Lantern Guild", description: "valid: character joins faction" },
+          { type: "member_of", fromTempName: "Lantern Guild", toTempName: "Old Harl", description: "backwards: faction member_of character" },
         ],
       }),
     });
@@ -216,10 +216,10 @@ test("reduce step drops a member_of edge pointing the wrong way (faction member_
     const { edges } = await reduceSessionFacts(
       llm,
       { nodes: [], edges: [] },
-      [{ chunkId: "chunk-001", name: "Речной Певец", type: "character", description: "a traveler" }, { chunkId: "chunk-001", name: "Дуэргары", type: "faction", description: "a group of duergar" }],
+      [{ chunkId: "chunk-001", name: "Old Harl", type: "character", description: "a traveler" }, { chunkId: "chunk-001", name: "Lantern Guild", type: "faction", description: "a guild of lamplighters" }],
       [
-        { chunkId: "chunk-001", type: "member_of", from: "Речной Певец", to: "Дуэргары", description: "valid: character joins faction", when: "now", certainty: "stated" },
-        { chunkId: "chunk-001", type: "member_of", from: "Дуэргары", to: "Речной Певец", description: "backwards: faction member_of character", when: "now", certainty: "stated" },
+        { chunkId: "chunk-001", type: "member_of", from: "Old Harl", to: "Lantern Guild", description: "valid: character joins faction", when: "now", certainty: "stated" },
+        { chunkId: "chunk-001", type: "member_of", from: "Lantern Guild", to: "Old Harl", description: "backwards: faction member_of character", when: "now", certainty: "stated" },
       ],
       "s1",
       reducer,
@@ -237,10 +237,10 @@ test("reduce step drops a fought edge against a place (the extractor sometimes m
     const llm = scriptedLlm({
       fact_reduction: JSON.stringify({
         nodes: [
-          { tempName: "Борин", matchedNodeId: null, type: "character", aliases: [], description: "a warrior" },
-          { tempName: "Металлические башни", matchedNodeId: null, type: "place", aliases: [], description: "metal towers" },
+          { tempName: "Mira", matchedNodeId: null, type: "character", aliases: [], description: "a warrior" },
+          { tempName: "Metal Towers", matchedNodeId: null, type: "place", aliases: [], description: "metal towers" },
         ],
-        edges: [{ type: "fought", fromTempName: "Борин", toTempName: "Металлические башни", description: "fought the towers?!" }],
+        edges: [{ type: "fought", fromTempName: "Mira", toTempName: "Metal Towers", description: "fought the towers?!" }],
       }),
     });
     const { reducer } = getFactPrompts();
@@ -248,8 +248,8 @@ test("reduce step drops a fought edge against a place (the extractor sometimes m
     const { edges } = await reduceSessionFacts(
       llm,
       { nodes: [], edges: [] },
-      [{ chunkId: "chunk-001", name: "Борин", type: "character", description: "a warrior" }, { chunkId: "chunk-001", name: "Металлические башни", type: "place", description: "metal towers" }],
-      [{ chunkId: "chunk-001", type: "fought", from: "Борин", to: "Металлические башни", description: "fought the towers?!", when: "now", certainty: "stated" }],
+      [{ chunkId: "chunk-001", name: "Mira", type: "character", description: "a warrior" }, { chunkId: "chunk-001", name: "Metal Towers", type: "place", description: "metal towers" }],
+      [{ chunkId: "chunk-001", type: "fought", from: "Mira", to: "Metal Towers", description: "fought the towers?!", when: "now", certainty: "stated" }],
       "s1",
       reducer,
       undefined,
@@ -265,10 +265,10 @@ test("reduce step resolves an edge whose fromTempName/toTempName differ from the
     const llm = scriptedLlm({
       fact_reduction: JSON.stringify({
         nodes: [
-          { tempName: "Борин", matchedNodeId: null, type: "character", aliases: [], description: "a warrior" },
-          { tempName: "cloudhaven_port", matchedNodeId: null, type: "place", name: "Порт Облачной Гавани", aliases: [], description: "a port" },
+          { tempName: "Mira", matchedNodeId: null, type: "character", aliases: [], description: "a warrior" },
+          { tempName: "greywater_harbor", matchedNodeId: null, type: "place", name: "Port of Greywater", aliases: [], description: "a port" },
         ],
-        edges: [{ type: "present_at", fromTempName: "борин", toTempName: "Cloudhaven Port", description: "present" }],
+        edges: [{ type: "present_at", fromTempName: "mira", toTempName: "Greywater Harbor", description: "present" }],
       }),
     });
     const { reducer } = getFactPrompts();
@@ -277,32 +277,32 @@ test("reduce step resolves an edge whose fromTempName/toTempName differ from the
       llm,
       { nodes: [], edges: [] },
       [
-        { chunkId: "chunk-001", name: "Борин", type: "character", description: "a warrior" },
-        { chunkId: "chunk-001", name: "Порт Облачной Гавани", type: "place", description: "a port" },
+        { chunkId: "chunk-001", name: "Mira", type: "character", description: "a warrior" },
+        { chunkId: "chunk-001", name: "Port of Greywater", type: "place", description: "a port" },
       ],
-      [{ chunkId: "chunk-001", type: "present_at", from: "Борин", to: "Cloudhaven Port", description: "present", when: "now", certainty: "stated" }],
+      [{ chunkId: "chunk-001", type: "present_at", from: "Mira", to: "Greywater Harbor", description: "present", when: "now", certainty: "stated" }],
       "s1",
       reducer,
       undefined,
       manager,
     );
 
-    assert.equal(danglingEdgeCount, 0, "toTempName 'Cloudhaven Port'/fromTempName 'борин' must resolve against the listed nodes' tempNames after folding");
+    assert.equal(danglingEdgeCount, 0, "toTempName 'Greywater Harbor'/fromTempName 'mira' must resolve against the listed nodes' tempNames after folding");
     assert.equal(nodes.length, 2);
     assert.equal(edges.length, 1);
   });
 });
 
-test("reduce step resolves an edge referencing an EXISTING graph node by its raw id instead of a tempName (2026-09-26, session 2026-01-01_120000-demo: 30/31 edges dropped this way)", async () => {
+test("reduce step resolves an edge referencing an EXISTING graph node by its raw id instead of a tempName (in a real session nearly every edge was dropped this way)", async () => {
   await withCampaign(async (manager) => {
     const existingGraph: CampaignGraph = {
-      nodes: [{ id: "existing-uuid-1", type: "place", name: "Облачная Гавань", aliases: [], description: "a city", firstSeenSessionId: "s0", updatedAt: "2026-01-01T00:00:00.000Z" }],
+      nodes: [{ id: "existing-uuid-1", type: "place", name: "Greywater", aliases: [], description: "a city", firstSeenSessionId: "s0", updatedAt: "2026-01-01T00:00:00.000Z" }],
       edges: [],
     };
     const llm = scriptedLlm({
       fact_reduction: JSON.stringify({
-        nodes: [{ tempName: "Борин", matchedNodeId: null, type: "character", aliases: [], description: "a warrior" }],
-        edges: [{ type: "present_at", fromTempName: "Борин", toTempName: "existing-uuid-1", description: "present" }],
+        nodes: [{ tempName: "Mira", matchedNodeId: null, type: "character", aliases: [], description: "a warrior" }],
+        edges: [{ type: "present_at", fromTempName: "Mira", toTempName: "existing-uuid-1", description: "present" }],
       }),
     });
     const { reducer } = getFactPrompts();
@@ -310,8 +310,8 @@ test("reduce step resolves an edge referencing an EXISTING graph node by its raw
     const { edges, danglingEdgeCount } = await reduceSessionFacts(
       llm,
       existingGraph,
-      [{ chunkId: "chunk-001", name: "Борин", type: "character", description: "a warrior" }],
-      [{ chunkId: "chunk-001", type: "present_at", from: "Борин", to: "existing-uuid-1", description: "present", when: "now", certainty: "stated" }],
+      [{ chunkId: "chunk-001", name: "Mira", type: "character", description: "a warrior" }],
+      [{ chunkId: "chunk-001", type: "present_at", from: "Mira", to: "existing-uuid-1", description: "present", when: "now", certainty: "stated" }],
       "s1",
       reducer,
       undefined,
@@ -324,15 +324,15 @@ test("reduce step resolves an edge referencing an EXISTING graph node by its raw
   });
 });
 
-test("reduce step resolves an edge referencing a listed node by its display NAME instead of its tempName, when the two are unrelated strings (2026-09-25 cloudhaven_city/\"Облачная Гавань\" cross-language drift)", async () => {
+test("reduce step resolves an edge referencing a listed node by its display NAME instead of its tempName, when the two are unrelated strings (cross-language drift between a tempName and the display name)", async () => {
   await withCampaign(async (manager) => {
     const llm = scriptedLlm({
       fact_reduction: JSON.stringify({
         nodes: [
-          { tempName: "Борин", matchedNodeId: null, type: "character", aliases: [], description: "a warrior" },
-          { tempName: "cloudhaven_city", matchedNodeId: null, type: "place", name: "Облачная Гавань", aliases: [], description: "a city" },
+          { tempName: "Mira", matchedNodeId: null, type: "character", aliases: [], description: "a warrior" },
+          { tempName: "greywater_city", matchedNodeId: null, type: "place", name: "Greywater", aliases: [], description: "a city" },
         ],
-        edges: [{ type: "present_at", fromTempName: "Борин", toTempName: "Облачная Гавань", description: "present" }],
+        edges: [{ type: "present_at", fromTempName: "Mira", toTempName: "Greywater", description: "present" }],
       }),
     });
     const { reducer } = getFactPrompts();
@@ -341,17 +341,17 @@ test("reduce step resolves an edge referencing a listed node by its display NAME
       llm,
       { nodes: [], edges: [] },
       [
-        { chunkId: "chunk-001", name: "Борин", type: "character", description: "a warrior" },
-        { chunkId: "chunk-001", name: "Облачная Гавань", type: "place", description: "a city" },
+        { chunkId: "chunk-001", name: "Mira", type: "character", description: "a warrior" },
+        { chunkId: "chunk-001", name: "Greywater", type: "place", description: "a city" },
       ],
-      [{ chunkId: "chunk-001", type: "present_at", from: "Борин", to: "Облачная Гавань", description: "present", when: "now", certainty: "stated" }],
+      [{ chunkId: "chunk-001", type: "present_at", from: "Mira", to: "Greywater", description: "present", when: "now", certainty: "stated" }],
       "s1",
       reducer,
       undefined,
       manager,
     );
 
-    assert.equal(danglingEdgeCount, 0, "toTempName 'Облачная Гавань' must resolve via the listed node's display name even though it shares no characters with tempName 'cloudhaven_city'");
+    assert.equal(danglingEdgeCount, 0, "toTempName 'Greywater' must resolve via the listed node's display name even though it shares no characters with tempName 'cloudhaven_city'");
     assert.equal(edges.length, 1);
   });
 });
@@ -361,10 +361,10 @@ test("reduce step leaves an edge dangling rather than guessing when a display na
     const llm = scriptedLlm({
       fact_reduction: JSON.stringify({
         nodes: [
-          { tempName: "tavern_a", matchedNodeId: null, type: "place", name: "Таверна", aliases: [], description: "the docks tavern" },
-          { tempName: "tavern_b", matchedNodeId: null, type: "place", name: "Таверна", aliases: [], description: "the market tavern" },
+          { tempName: "tavern_a", matchedNodeId: null, type: "place", name: "The Tavern", aliases: [], description: "the docks tavern" },
+          { tempName: "tavern_b", matchedNodeId: null, type: "place", name: "The Tavern", aliases: [], description: "the market tavern" },
         ],
-        edges: [{ type: "related_to", fromTempName: "Таверна", toTempName: "tavern_a", description: "ambiguous ref" }],
+        edges: [{ type: "related_to", fromTempName: "The Tavern", toTempName: "tavern_a", description: "ambiguous ref" }],
       }),
     });
     const { reducer } = getFactPrompts();
@@ -373,10 +373,10 @@ test("reduce step leaves an edge dangling rather than guessing when a display na
       llm,
       { nodes: [], edges: [] },
       [
-        { chunkId: "chunk-001", name: "Таверна", type: "place", description: "the docks tavern" },
-        { chunkId: "chunk-001", name: "Таверна", type: "place", description: "the market tavern" },
+        { chunkId: "chunk-001", name: "The Tavern", type: "place", description: "the docks tavern" },
+        { chunkId: "chunk-001", name: "The Tavern", type: "place", description: "the market tavern" },
       ],
-      [{ chunkId: "chunk-001", type: "related_to", from: "Таверна", to: "tavern_a", description: "ambiguous ref", when: "now", certainty: "stated" }],
+      [{ chunkId: "chunk-001", type: "related_to", from: "The Tavern", to: "tavern_a", description: "ambiguous ref", when: "now", certainty: "stated" }],
       "s1",
       reducer,
       undefined,
@@ -393,12 +393,12 @@ test("reduce step collapses a same (from, type, to) edge repeated across segment
     const llm = scriptedLlm({
       fact_reduction: JSON.stringify({
         nodes: [
-          { tempName: "Борин", matchedNodeId: null, type: "character", aliases: [], description: "a warrior" },
-          { tempName: "cloudhaven_city", matchedNodeId: null, type: "place", name: "Облачная Гавань", aliases: [], description: "a city" },
+          { tempName: "Mira", matchedNodeId: null, type: "character", aliases: [], description: "a warrior" },
+          { tempName: "greywater_city", matchedNodeId: null, type: "place", name: "Greywater", aliases: [], description: "a city" },
         ],
         edges: [
-          { type: "present_at", fromTempName: "Борин", toTempName: "cloudhaven_city", chunkId: "chunk-001", description: "present" },
-          { type: "present_at", fromTempName: "Борин", toTempName: "cloudhaven_city", chunkId: "chunk-002", description: "present again" },
+          { type: "present_at", fromTempName: "Mira", toTempName: "greywater_city", chunkId: "chunk-001", description: "present" },
+          { type: "present_at", fromTempName: "Mira", toTempName: "greywater_city", chunkId: "chunk-002", description: "present again" },
         ],
       }),
     });
@@ -408,12 +408,12 @@ test("reduce step collapses a same (from, type, to) edge repeated across segment
       llm,
       { nodes: [], edges: [] },
       [
-        { chunkId: "chunk-001", name: "Борин", type: "character", description: "a warrior" },
-        { chunkId: "chunk-002", name: "Облачная Гавань", type: "place", description: "a city" },
+        { chunkId: "chunk-001", name: "Mira", type: "character", description: "a warrior" },
+        { chunkId: "chunk-002", name: "Greywater", type: "place", description: "a city" },
       ],
       [
-        { chunkId: "chunk-001", type: "present_at", from: "Борин", to: "cloudhaven_city", description: "present", when: "now", certainty: "stated" },
-        { chunkId: "chunk-002", type: "present_at", from: "Борин", to: "cloudhaven_city", description: "present again", when: "now", certainty: "stated" },
+        { chunkId: "chunk-001", type: "present_at", from: "Mira", to: "greywater_city", description: "present", when: "now", certainty: "stated" },
+        { chunkId: "chunk-002", type: "present_at", from: "Mira", to: "greywater_city", description: "present again", when: "now", certainty: "stated" },
       ],
       "s1",
       reducer,
@@ -429,17 +429,17 @@ test("reduce step appends a fresh description onto an explicitly matchedNodeId'd
   await withCampaign(async (manager) => {
     const llm = scriptedLlm({
       fact_reduction: JSON.stringify({
-        nodes: [{ tempName: "port", matchedNodeId: "port1", type: "place", name: "Порт Облачной Гавани", aliases: [], description: "the eastern docks, freshly rebuilt" }],
+        nodes: [{ tempName: "port", matchedNodeId: "port1", type: "place", name: "Port of Greywater", aliases: [], description: "the eastern docks, freshly rebuilt" }],
         edges: [],
       }),
     });
     const { reducer } = getFactPrompts();
-    const existingGraph = { nodes: [{ id: "port1", type: "place" as const, name: "Порт Облачной Гавани", aliases: [], description: "a port", firstSeenSessionId: "s0", updatedAt: "2026-01-01T00:00:00.000Z" }], edges: [] };
+    const existingGraph = { nodes: [{ id: "port1", type: "place" as const, name: "Port of Greywater", aliases: [], description: "a port", firstSeenSessionId: "s0", updatedAt: "2026-01-01T00:00:00.000Z" }], edges: [] };
 
     const { nodes, nodeUpdates } = await reduceSessionFacts(
       llm,
       existingGraph,
-      [{ chunkId: "chunk-001", name: "Порт Облачной Гавани", type: "place", description: "the eastern docks, freshly rebuilt" }],
+      [{ chunkId: "chunk-001", name: "Port of Greywater", type: "place", description: "the eastern docks, freshly rebuilt" }],
       [],
       "s1",
       reducer,
@@ -489,11 +489,11 @@ test("extractAndReduce splits a 20-chunk session into multiple sequential reduce
 test("reduce step rescues a dangling edge endpoint by auto-creating a node from this batch's own map proposal, instead of dropping the edge (dangling -> create, not drop)", async () => {
   await withCampaign(async (manager) => {
     const llm = scriptedLlm({
-      // The model lists only "Борин" in nodes but references "Искра Светлая" as an edge endpoint
-      // without listing it — exactly the 2026-09-25 session-16 pattern (3/6 edges dropped this way).
+      // The model lists only "Mira" in nodes but references "Tobin Ash" as an edge endpoint
+      // without listing it — a pattern seen in real sessions (half the edges dropped this way).
       fact_reduction: JSON.stringify({
-        nodes: [{ tempName: "Борин", matchedNodeId: null, type: "character", aliases: [], description: "a warrior" }],
-        edges: [{ type: "met", fromTempName: "Борин", toTempName: "Искра Светлая", description: "met at the tavern" }],
+        nodes: [{ tempName: "Mira", matchedNodeId: null, type: "character", aliases: [], description: "a warrior" }],
+        edges: [{ type: "met", fromTempName: "Mira", toTempName: "Tobin Ash", description: "met at the tavern" }],
       }),
     });
     const { reducer } = getFactPrompts();
@@ -502,10 +502,10 @@ test("reduce step rescues a dangling edge endpoint by auto-creating a node from 
       llm,
       { nodes: [], edges: [] },
       [
-        { chunkId: "chunk-001", name: "Борин", type: "character", description: "a warrior" },
-        { chunkId: "chunk-001", name: "Искра Светлая", type: "character", description: "a rogue" },
+        { chunkId: "chunk-001", name: "Mira", type: "character", description: "a warrior" },
+        { chunkId: "chunk-001", name: "Tobin Ash", type: "character", description: "a rogue" },
       ],
-      [{ chunkId: "chunk-001", type: "met", from: "Борин", to: "Искра Светлая", description: "met at the tavern", when: "now", certainty: "stated" }],
+      [{ chunkId: "chunk-001", type: "met", from: "Mira", to: "Tobin Ash", description: "met at the tavern", when: "now", certainty: "stated" }],
       "s1",
       reducer,
       undefined,
@@ -515,7 +515,7 @@ test("reduce step rescues a dangling edge endpoint by auto-creating a node from 
     assert.equal(danglingEdgeCount, 0, "an endpoint present in this batch's own map proposals must be rescued, not dropped");
     assert.equal(nodes.length, 2, "the un-listed node must be auto-created from its map proposal");
     assert.equal(edges.length, 1);
-    const rescued = nodes.find((n) => n.name === "Искра Светлая");
+    const rescued = nodes.find((n) => n.name === "Tobin Ash");
     assert.ok(rescued, "rescued node must carry the proposal's own name/type");
     assert.equal(rescued!.type, "character");
     assert.equal(rescued!.description, "a rogue");
@@ -525,13 +525,13 @@ test("reduce step rescues a dangling edge endpoint by auto-creating a node from 
 test("reduce step rescues a dangling edge endpoint that unambiguously matches an EXISTING graph node's name, reusing it instead of creating a duplicate", async () => {
   await withCampaign(async (manager) => {
     const existingGraph: CampaignGraph = {
-      nodes: [{ id: "cloudhaven1", type: "place", name: "Облачная Гавань", aliases: ["Cloudhaven"], description: "a city", firstSeenSessionId: "s0", updatedAt: "2026-01-01T00:00:00.000Z" }],
+      nodes: [{ id: "cloudhaven1", type: "place", name: "Greywater", aliases: ["Cloudhaven"], description: "a city", firstSeenSessionId: "s0", updatedAt: "2026-01-01T00:00:00.000Z" }],
       edges: [],
     };
     const llm = scriptedLlm({
       fact_reduction: JSON.stringify({
-        nodes: [{ tempName: "Борин", matchedNodeId: null, type: "character", aliases: [], description: "a warrior" }],
-        edges: [{ type: "located_in", fromTempName: "Борин", toTempName: "Облачная Гавань", description: "in the city" }],
+        nodes: [{ tempName: "Mira", matchedNodeId: null, type: "character", aliases: [], description: "a warrior" }],
+        edges: [{ type: "located_in", fromTempName: "Mira", toTempName: "Greywater", description: "in the city" }],
       }),
     });
     const { reducer } = getFactPrompts();
@@ -539,8 +539,8 @@ test("reduce step rescues a dangling edge endpoint that unambiguously matches an
     const { nodes, edges, danglingEdgeCount } = await reduceSessionFacts(
       llm,
       existingGraph,
-      [{ chunkId: "chunk-001", name: "Борин", type: "character", description: "a warrior" }],
-      [{ chunkId: "chunk-001", type: "located_in", from: "Борин", to: "Облачная Гавань", description: "in the city", when: "now", certainty: "stated" }],
+      [{ chunkId: "chunk-001", name: "Mira", type: "character", description: "a warrior" }],
+      [{ chunkId: "chunk-001", type: "located_in", from: "Mira", to: "Greywater", description: "in the city", when: "now", certainty: "stated" }],
       "s1",
       reducer,
       undefined,
@@ -548,7 +548,7 @@ test("reduce step rescues a dangling edge endpoint that unambiguously matches an
     );
 
     assert.equal(danglingEdgeCount, 0);
-    assert.equal(nodes.length, 1, "must reuse the existing node, not mint a duplicate 'Облачная Гавань'");
+    assert.equal(nodes.length, 1, "must reuse the existing node, not mint a duplicate 'Greywater'");
     assert.equal(edges.length, 1);
     assert.equal(edges[0].toId, "cloudhaven1");
   });
@@ -558,8 +558,8 @@ test("reduce step still drops an edge as dangling when the endpoint has no suppo
   await withCampaign(async (manager) => {
     const llm = scriptedLlm({
       fact_reduction: JSON.stringify({
-        nodes: [{ tempName: "Борин", matchedNodeId: null, type: "character", aliases: [], description: "a warrior" }],
-        edges: [{ type: "owns", fromTempName: "Борин", toTempName: "Invented Sword The Model Made Up", description: "dangling" }],
+        nodes: [{ tempName: "Mira", matchedNodeId: null, type: "character", aliases: [], description: "a warrior" }],
+        edges: [{ type: "owns", fromTempName: "Mira", toTempName: "Invented Sword The Model Made Up", description: "dangling" }],
       }),
     });
     const { reducer } = getFactPrompts();
@@ -567,8 +567,8 @@ test("reduce step still drops an edge as dangling when the endpoint has no suppo
     const { nodes, edges, danglingEdgeCount } = await reduceSessionFacts(
       llm,
       { nodes: [], edges: [] },
-      [{ chunkId: "chunk-001", name: "Борин", type: "character", description: "a warrior" }],
-      [{ chunkId: "chunk-001", type: "owns", from: "Борин", to: "Invented Sword The Model Made Up", description: "dangling", when: "now", certainty: "stated" }],
+      [{ chunkId: "chunk-001", name: "Mira", type: "character", description: "a warrior" }],
+      [{ chunkId: "chunk-001", type: "owns", from: "Mira", to: "Invented Sword The Model Made Up", description: "dangling", when: "now", certainty: "stated" }],
       "s1",
       reducer,
       undefined,
@@ -591,18 +591,18 @@ test("mapChunk's prompt carries the story stage's present list (participants wit
   };
   const story = StoryLogSchema.parse({
     speakers: [], new_entities: [], meta_ignored: false,
-    events: [{ who: ["Борин"], action: "fought", kind: "fought", confidence: "high" }],
-    present: ["Борин", "Искра", "Нил"],
+    events: [{ who: ["Mira"], action: "fought", kind: "fought", confidence: "high" }],
+    present: ["Mira", "Tobin", "Sela"],
   });
   const { extractor } = getFactPrompts();
   await mapChunk(llm, { chunkId: "chunk-001", summary: "s", location: "l", sceneDescription: "d", characterActions: [], story }, extractor, undefined, [], "ru");
 
   assert.equal(requests.length, 1);
-  assert.match(requests[0].user, /PRESENT.*Борин, Искра, Нил/);
+  assert.match(requests[0].user, /PRESENT.*Mira, Tobin, Sela/);
 });
 
 test("the story schema no longer caps events at 10 — an 11th event the old schema dropped now survives into mapChunk's prompt", () => {
-  const baseEvent = { who: ["Борин"], action: "did something", kind: "other" as const, confidence: "high" as const };
+  const baseEvent = { who: ["Mira"], action: "did something", kind: "other" as const, confidence: "high" as const };
   const elevenDistinctEvents = Array.from({ length: 11 }, (_, i) => ({ ...baseEvent, action: `event number ${i}` }));
   const story = StoryLogSchema.parse({ speakers: [], new_entities: [], meta_ignored: false, events: elevenDistinctEvents });
 

@@ -14,80 +14,80 @@ import { randomUUID } from "node:crypto";
  * Names, objects and descriptions are invented examples, not session records.
  */
 
-const ROSTER = ["Борин Медный", "Искра Светлая", "Лира Звёздная"];
+const ROSTER = ["Mira Thornfield", "Tobin Ash", "Sela Vane"];
 
 type NodeSpec = { tempName: string; type: string; name: string; aliases?: string[]; description?: string };
 type EdgeSpec = { fromTempName: string; toTempName: string; type: string; chunkId: string; when?: "now" | "past"; certainty?: "stated" | "suspected"; description?: string };
 
 // Synthetic entities cover every node kind and both character roles.
 const BENCHMARK_NODES: NodeSpec[] = [
-  { tempName: "borin", type: "character", name: "Борин Медный", aliases: ["Борин"] },
-  { tempName: "iskra", type: "character", name: "Искра Светлая", aliases: ["Искра"] },
-  { tempName: "lyra", type: "character", name: "Лира Звёздная", aliases: ["Лира"] },
-  { tempName: "warden", type: "character", name: "Янтарный Страж", aliases: ["Warden Amber", "Amber Warden"] },
-  { tempName: "keeper", type: "character", name: "Смотритель Маяка" },
-  { tempName: "river_singer", type: "character", name: "Речной Певец" },
-  { tempName: "rowan", type: "character", name: "Рован", aliases: ["Rowan"] },
-  { tempName: "gray_courier", type: "character", name: "Курьер в сером плаще" },
-  { tempName: "lantern_guild", type: "faction", name: "Гильдия Фонарей" },
-  { tempName: "cartographers", type: "faction", name: "Картографы", aliases: ["Cartographers"] },
-  { tempName: "compass_order", type: "faction", name: "Орден Компаса" },
-  { tempName: "glass_serpent", type: "monster", name: "Стеклянный змей" },
-  { tempName: "cloudhaven", type: "place", name: "Облачная Гавань" },
-  { tempName: "warden_office", type: "place", name: "Кабинет Стража" },
-  { tempName: "tavern", type: "place", name: "Таверна" },
-  { tempName: "quietwood", type: "place", name: "Тихолесье" },
-  { tempName: "moon_river", type: "place", name: "Река Лунная" },
-  { tempName: "market_square", type: "place", name: "Торговая площадь" },
-  { tempName: "blue_medallion", type: "item", name: "Синий медальон" },
-  { tempName: "wind_bracelet", type: "item", name: "Браслет ветра" },
-  { tempName: "shell_bag", type: "item", name: "Сумка с ракушками" },
-  { tempName: "traveler_cloak", type: "item", name: "Плащ путешественника" },
-  { tempName: "star_map", type: "item", name: "Карта звёздных троп" },
-  { tempName: "lantern_festival", type: "event", name: "Праздник фонарей" },
-  { tempName: "iskra_vision", type: "event", name: "Сон Искры о маяке" },
-  { tempName: "lighthouse_quest", type: "quest", name: "Квест: найти пропавший маяк" },
+  { tempName: "mira", type: "character", name: "Mira Thornfield", aliases: ["Mira"] },
+  { tempName: "tobin", type: "character", name: "Tobin Ash", aliases: ["Tobin"] },
+  { tempName: "sela", type: "character", name: "Sela Vane", aliases: ["Sela"] },
+  { tempName: "warden", type: "character", name: "Warden Hale", aliases: ["Warden Amber", "Amber Warden"] },
+  { tempName: "keeper", type: "character", name: "Lighthouse Keeper" },
+  { tempName: "river_singer", type: "character", name: "Old Harl" },
+  { tempName: "rowan", type: "character", name: "Rowan Pike", aliases: ["Rowan"] },
+  { tempName: "gray_courier", type: "character", name: "Courier in the Gray Cloak" },
+  { tempName: "lantern_guild", type: "faction", name: "The Lantern Guild" },
+  { tempName: "cartographers", type: "faction", name: "The Cartographers", aliases: ["Cartographers"] },
+  { tempName: "compass_order", type: "faction", name: "Order of the Compass" },
+  { tempName: "glass_serpent", type: "monster", name: "Glass Serpent" },
+  { tempName: "greywater", type: "place", name: "Greywater" },
+  { tempName: "warden_office", type: "place", name: "Warden's Office" },
+  { tempName: "tavern", type: "place", name: "The Tavern" },
+  { tempName: "quietwood", type: "place", name: "Quietwood" },
+  { tempName: "moon_river", type: "place", name: "Moon River" },
+  { tempName: "market_square", type: "place", name: "Market Square" },
+  { tempName: "blue_medallion", type: "item", name: "Blue Medallion" },
+  { tempName: "wind_bracelet", type: "item", name: "Wind Bracelet" },
+  { tempName: "shell_bag", type: "item", name: "Shell Bag" },
+  { tempName: "traveler_cloak", type: "item", name: "Traveler's Cloak" },
+  { tempName: "star_map", type: "item", name: "Star Path Map" },
+  { tempName: "lantern_festival", type: "event", name: "Lantern Festival" },
+  { tempName: "tobin_vision", type: "event", name: "Tobin's Lighthouse Dream" },
+  { tempName: "lighthouse_quest", type: "quest", name: "Quest: find the missing lighthouse" },
 ];
 
 // Synthetic relationships exercise recognized and unknown edge types.
 const BENCHMARK_EDGES: EdgeSpec[] = [
   { fromTempName: "warden", toTempName: "warden_office", type: "owns", chunkId: "chunk-004" },
   { fromTempName: "warden_office", toTempName: "tavern", type: "located_in", chunkId: "chunk-003" },
-  { fromTempName: "tavern", toTempName: "cloudhaven", type: "located_in", chunkId: "chunk-002" },
-  { fromTempName: "warden_office", toTempName: "cloudhaven", type: "located_in", chunkId: "chunk-001" },
-  { fromTempName: "borin", toTempName: "warden", type: "met", chunkId: "chunk-001" },
-  { fromTempName: "iskra", toTempName: "warden", type: "met", chunkId: "chunk-001" },
-  { fromTempName: "lyra", toTempName: "warden", type: "met", chunkId: "chunk-001" },
+  { fromTempName: "tavern", toTempName: "greywater", type: "located_in", chunkId: "chunk-002" },
+  { fromTempName: "warden_office", toTempName: "greywater", type: "located_in", chunkId: "chunk-001" },
+  { fromTempName: "mira", toTempName: "warden", type: "met", chunkId: "chunk-001" },
+  { fromTempName: "tobin", toTempName: "warden", type: "met", chunkId: "chunk-001" },
+  { fromTempName: "sela", toTempName: "warden", type: "met", chunkId: "chunk-001" },
   { fromTempName: "warden", toTempName: "compass_order", type: "member_of", chunkId: "chunk-011" },
   { fromTempName: "lighthouse_quest", toTempName: "warden", type: "given_by", chunkId: "chunk-011" },
   { fromTempName: "lighthouse_quest", toTempName: "keeper", type: "given_by", chunkId: "chunk-011" },
   { fromTempName: "keeper", toTempName: "cartographers", type: "member_of", chunkId: "chunk-011" },
   { fromTempName: "keeper", toTempName: "warden", type: "allied_with", chunkId: "chunk-010" },
-  { fromTempName: "borin", toTempName: "keeper", type: "met", chunkId: "chunk-010" },
-  { fromTempName: "iskra", toTempName: "keeper", type: "met", chunkId: "chunk-010" },
-  { fromTempName: "lyra", toTempName: "keeper", type: "met", chunkId: "chunk-010" },
+  { fromTempName: "mira", toTempName: "keeper", type: "met", chunkId: "chunk-010" },
+  { fromTempName: "tobin", toTempName: "keeper", type: "met", chunkId: "chunk-010" },
+  { fromTempName: "sela", toTempName: "keeper", type: "met", chunkId: "chunk-010" },
   { fromTempName: "keeper", toTempName: "wind_bracelet", type: "gave", chunkId: "chunk-013" },
-  { fromTempName: "iskra", toTempName: "wind_bracelet", type: "owns", chunkId: "chunk-013" },
-  { fromTempName: "iskra", toTempName: "lantern_guild", type: "member_of", chunkId: "chunk-013", description: "apprentice" },
-  { fromTempName: "iskra", toTempName: "blue_medallion", type: "owns", chunkId: "chunk-009", when: "past" },
+  { fromTempName: "tobin", toTempName: "wind_bracelet", type: "owns", chunkId: "chunk-013" },
+  { fromTempName: "tobin", toTempName: "lantern_guild", type: "member_of", chunkId: "chunk-013", description: "apprentice" },
+  { fromTempName: "tobin", toTempName: "blue_medallion", type: "owns", chunkId: "chunk-009", when: "past" },
   { fromTempName: "blue_medallion", toTempName: "glass_serpent", type: "knows_about", chunkId: "chunk-009" },
-  { fromTempName: "iskra", toTempName: "glass_serpent", type: "met", chunkId: "chunk-009", when: "past" },
-  { fromTempName: "keeper", toTempName: "iskra", type: "promised", chunkId: "chunk-013", description: "ask the Cartographers about the lighthouse" },
-  { fromTempName: "iskra", toTempName: "cartographers", type: "offered_membership", chunkId: "chunk-013" }, // unknown type -> normalized to related_to
-  { fromTempName: "rowan", toTempName: "borin", type: "fought", chunkId: "chunk-013", when: "past" },
-  { fromTempName: "rowan", toTempName: "iskra", type: "fought", chunkId: "chunk-013", when: "past" },
-  { fromTempName: "rowan", toTempName: "lyra", type: "fought", chunkId: "chunk-013", when: "past" },
+  { fromTempName: "tobin", toTempName: "glass_serpent", type: "met", chunkId: "chunk-009", when: "past" },
+  { fromTempName: "keeper", toTempName: "tobin", type: "promised", chunkId: "chunk-013", description: "ask the Cartographers about the lighthouse" },
+  { fromTempName: "tobin", toTempName: "cartographers", type: "offered_membership", chunkId: "chunk-013" }, // unknown type -> normalized to related_to
+  { fromTempName: "rowan", toTempName: "mira", type: "fought", chunkId: "chunk-013", when: "past" },
+  { fromTempName: "rowan", toTempName: "tobin", type: "fought", chunkId: "chunk-013", when: "past" },
+  { fromTempName: "rowan", toTempName: "sela", type: "fought", chunkId: "chunk-013", when: "past" },
   { fromTempName: "rowan", toTempName: "lantern_guild", type: "hired_by", chunkId: "chunk-013", certainty: "suspected" }, // unknown type -> related_to
   { fromTempName: "lantern_guild", toTempName: "quietwood", type: "stole_from", chunkId: "chunk-010" }, // unknown type -> related_to
-  { fromTempName: "lantern_guild", toTempName: "cloudhaven", type: "operates_in", chunkId: "chunk-010" }, // unknown type -> related_to
-  { fromTempName: "borin", toTempName: "river_singer", type: "carried", chunkId: "chunk-009" }, // unknown type -> related_to
-  { fromTempName: "lyra", toTempName: "lantern_festival", type: "present_at", chunkId: "chunk-007", description: "lit the first lantern" },
-  { fromTempName: "iskra", toTempName: "lantern_festival", type: "present_at", chunkId: "chunk-004", description: "sang the opening song" },
-  { fromTempName: "borin", toTempName: "shell_bag", type: "owns", chunkId: "chunk-014" },
+  { fromTempName: "lantern_guild", toTempName: "greywater", type: "operates_in", chunkId: "chunk-010" }, // unknown type -> related_to
+  { fromTempName: "mira", toTempName: "river_singer", type: "carried", chunkId: "chunk-009" }, // unknown type -> related_to
+  { fromTempName: "sela", toTempName: "lantern_festival", type: "present_at", chunkId: "chunk-007", description: "lit the first lantern" },
+  { fromTempName: "tobin", toTempName: "lantern_festival", type: "present_at", chunkId: "chunk-004", description: "sang the opening song" },
+  { fromTempName: "mira", toTempName: "shell_bag", type: "owns", chunkId: "chunk-014" },
   { fromTempName: "gray_courier", toTempName: "traveler_cloak", type: "gave", chunkId: "chunk-012" },
-  { fromTempName: "borin", toTempName: "lighthouse_quest", type: "pursues", chunkId: "chunk-012", description: "role: navigator" },
-  { fromTempName: "iskra", toTempName: "lighthouse_quest", type: "pursues", chunkId: "chunk-012", description: "role: scout" },
-  { fromTempName: "lyra", toTempName: "lighthouse_quest", type: "pursues", chunkId: "chunk-012", description: "role: scout" },
+  { fromTempName: "mira", toTempName: "lighthouse_quest", type: "pursues", chunkId: "chunk-012", description: "role: navigator" },
+  { fromTempName: "tobin", toTempName: "lighthouse_quest", type: "pursues", chunkId: "chunk-012", description: "role: scout" },
+  { fromTempName: "sela", toTempName: "lighthouse_quest", type: "pursues", chunkId: "chunk-012", description: "role: scout" },
 ];
 
 test("pipeline conveyor loses 0 of the 26 benchmark entities and 0 of the 37 benchmark edges when fed a perfect (hand-written, not live-model) reduce response — parsing, edge vocabulary, roles, aliases and graph write only (no paid calls)", async () => {
@@ -136,7 +136,7 @@ test("pipeline conveyor loses 0 of the 26 benchmark entities and 0 of the 37 ben
   // Roles: the model never sets role (schema has no such field) — it must
   // be code-derived from the roster, per §3. Assert both directions.
   const byTemp = new Map(nodes.map((n, i) => [BENCHMARK_NODES[i].tempName, n] as const));
-  for (const pcTemp of ["borin", "iskra", "lyra"]) {
+  for (const pcTemp of ["mira", "tobin", "sela"]) {
     assert.equal(byTemp.get(pcTemp)?.role, "pc", `${pcTemp} must be role=pc (matches campaign roster)`);
   }
   for (const npcTemp of ["warden", "keeper", "river_singer", "rowan", "gray_courier"]) {
@@ -153,11 +153,11 @@ test("pipeline conveyor loses 0 of the 26 benchmark entities and 0 of the 37 ben
   // the original string preserved, never silently dropped or passed through raw.
   const edgeByEndpoints = (from: string, to: string) => edges.find((e) => e.fromId === byTemp.get(from)?.id && e.toId === byTemp.get(to)?.id);
   const foldedTypeEdges: [string, string, string][] = [
-    ["iskra", "cartographers", "offered_membership"],
+    ["tobin", "cartographers", "offered_membership"],
     ["rowan", "lantern_guild", "hired_by"],
     ["lantern_guild", "quietwood", "stole_from"],
-    ["lantern_guild", "cloudhaven", "operates_in"],
-    ["borin", "river_singer", "carried"],
+    ["lantern_guild", "greywater", "operates_in"],
+    ["mira", "river_singer", "carried"],
   ];
   for (const [from, to, rawType] of foldedTypeEdges) {
     const e = edgeByEndpoints(from, to);
@@ -168,7 +168,7 @@ test("pipeline conveyor loses 0 of the 26 benchmark entities and 0 of the 37 ben
 
   // chunkId and when/certainty must round-trip (§1.5 finding: chunkId was
   // previously never set at all).
-  const rowanFought = edgeByEndpoints("rowan", "borin");
+  const rowanFought = edgeByEndpoints("rowan", "mira");
   assert.equal(rowanFought?.chunkId, "chunk-013");
   assert.equal(rowanFought?.when, "past");
   const rowanHiredBy = edgeByEndpoints("rowan", "lantern_guild");

@@ -1,10 +1,11 @@
 import { normLine } from "./overlap.js";
 
-/** Quote verification normalisation: normalise whitespace/ё/case/punctuation (task spec). */
+/** Quote verification normalisation: normalise whitespace, case, punctuation and ё/е. */
 export function normQuote(s: string): string {
   return s
     .normalize("NFKC")
     .toLowerCase()
+    // Intentional Cyrillic: Russian transcripts spell "е" and "ё" interchangeably, so fold ё to е.
     .replace(/ё/g, "е")
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .replace(/\s+/g, " ")

@@ -102,7 +102,7 @@ test("sweepExpiredRecapAudio deletes per-segment audio clips and strips audioKey
       `UPDATE game_sessions SET recap = $2::jsonb WHERE id = $1`,
       [sessionDbId, JSON.stringify({
         status: "READY",
-        segments: [{ chunkId: "c1", text: "Герой вошёл в пещеру.", imagePath: "/x/c1.png", audioKey, durationMs: 3000 }],
+        segments: [{ chunkId: "c1", text: "The hero entered the cave.", imagePath: "/x/c1.png", audioKey, durationMs: 3000 }],
         generatedAt: "2000-01-01T00:00:00.000Z",
       })],
     );
@@ -114,7 +114,7 @@ test("sweepExpiredRecapAudio deletes per-segment audio clips and strips audioKey
       [sessionDbId],
     );
     assert.equal(res.rows[0].recap.segments[0].audioKey, undefined);
-    assert.equal(res.rows[0].recap.segments[0].text, "Герой вошёл в пещеру.", "segment text is never touched by audio retention");
+    assert.equal(res.rows[0].recap.segments[0].text, "The hero entered the cave.", "segment text is never touched by audio retention");
     assert.match(res.rows[0].recap.error ?? "", /retention policy/);
     assert.equal(res.rows[0].recap.status, "READY");
   } finally {

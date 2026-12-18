@@ -153,7 +153,7 @@ test("TV page: never shows raw session id in DOM text, uses session name or empt
     contextBadge: fakeBadge(), positionBadge: fakeBadge(), identityLabel,
     pausedBadge: fakeBadge(), processingIndicator: fakeBadge(), connStatus: fakeBadge(),
   };
-  let detail: Record<string, unknown> = { id: "2026-10-01_204339-0b71", name: "Уезжаем на корабле", images: [] };
+  let detail: Record<string, unknown> = { id: "2026-10-01_204339-0b71", name: "Leaving by ship", images: [] };
   const sandbox = {
     document: { getElementById: (id: string) => elements[id], addEventListener: () => {} },
     window: { location: { pathname: "/campaign/c/session/2026-10-01_204339-0b71/tv" } },
@@ -169,7 +169,7 @@ test("TV page: never shows raw session id in DOM text, uses session name or empt
   `, sandbox);
 
   await run();
-  assert.equal(identityLabel.textContent, "Уезжаем на корабле");
+  assert.equal(identityLabel.textContent, "Leaving by ship");
   assert.ok(!identityLabel.textContent.includes("2026-10-01_204339-0b71"), "raw session id must not be in identityLabel");
 
   detail = { id: "2026-10-01_204339-0b71", images: [] };
@@ -188,7 +188,7 @@ test("TV page: context badge shows 'Last time: <session name>' instead of 'FROM 
     contextBadge, positionBadge: fakeBadge(), identityLabel: fakeBadge(),
     pausedBadge: fakeBadge(), processingIndicator: fakeBadge(), connStatus: fakeBadge(),
   };
-  const detail: Record<string, unknown> = { id: "s-fresh", name: "Уезжаем на корабле", isFresh: true, images: ["http://example/prev.png"] };
+  const detail: Record<string, unknown> = { id: "s-fresh", name: "Leaving by ship", isFresh: true, images: ["http://example/prev.png"] };
   const sandbox = {
     document: { getElementById: (id: string) => elements[id], addEventListener: () => {} },
     window: { location: { pathname: "/campaign/c/session/s-fresh/tv" } },
@@ -204,7 +204,7 @@ test("TV page: context badge shows 'Last time: <session name>' instead of 'FROM 
   `, sandbox);
 
   await run();
-  assert.equal(contextBadge.textContent, "Last time: Уезжаем на корабле");
+  assert.equal(contextBadge.textContent, "Last time: Leaving by ship");
   assert.ok(contextBadge.classList.contains("visible"), "context badge must be visible for fresh sessions");
 
   // Check static HTML does not contain "From previous session"

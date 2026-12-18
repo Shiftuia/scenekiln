@@ -121,7 +121,7 @@ test("XSS: a script-tag payload written through the model-facing fact-graph API 
     const created = await campaign.createCampaign("XSS graph test");
     const payload = "<img src=x onerror=alert(1)>";
 
-    const node = await graph.createNode(created.id, { name: "Borin", type: "character", description: payload });
+    const node = await graph.createNode(created.id, { name: "Tobin", type: "character", description: payload });
     const loaded = await graph.load(created.id);
     assert.equal(loaded.nodes.find((n) => n.id === node.id)?.description, payload, "storage must preserve the payload as literal text (no sanitize-by-mangling, no execution)");
   } finally {

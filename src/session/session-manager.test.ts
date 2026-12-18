@@ -58,7 +58,7 @@ test("Card 4 step 5: getChunkOutcomesSinceAutoPauseBoundary/resumeAutoPauseScan 
     let outcomes = session.getChunkOutcomesSinceAutoPauseBoundary();
     assert.deepEqual(outcomes, [{ skipReason: undefined, offTopic: true }, { skipReason: undefined, offTopic: true }]);
 
-    // Simulate a resume (manual Continue or the "Продолжить" auto-pause
+    // Simulate a resume (manual Continue or the "Continue" auto-pause
     // prompt): the scan boundary advances past everything seen so far.
     session.resumeAutoPauseScan();
     outcomes = session.getChunkOutcomesSinceAutoPauseBoundary();
@@ -444,7 +444,7 @@ test("updatePersistedSessionMeta edits name/initialDescription on an inactive se
   });
 });
 
-test("updatePersistedSessionMeta: explicit null clears style_preset_id/style_custom_text (\"Как в кампании\" reset) without touching an unrelated field", async () => {
+test("updatePersistedSessionMeta: explicit null clears style_preset_id/style_custom_text (\"Same as campaign\" reset) without touching an unrelated field", async () => {
   await withTempCampaignsDir(async (dir, pool, CAMPAIGN) => {
     const session = new SessionManager(pool, dir, 10);
     await session.startNew(CAMPAIGN, 10, { name: "Original", stylePresetId: "anime" });
@@ -497,7 +497,7 @@ test("SessionManager.setStyleSelection: null clears the in-memory override back 
   });
 });
 
-test("startNew with no stylePresetId leaves the session's style unset (falls through to the campaign's), matching the default 'Как в кампании' behaviour", async () => {
+test("startNew with no stylePresetId leaves the session's style unset (falls through to the campaign's), matching the default 'Same as campaign' behaviour", async () => {
   await withTempCampaignsDir(async (dir, pool, CAMPAIGN) => {
     const session = new SessionManager(pool, dir, 10);
     await session.startNew(CAMPAIGN, 10);
@@ -858,7 +858,7 @@ test("pre-split analysis with string[] characters_present loads as ScenePresence
     await first.flush();
 
     // Simulate an old row written the way the single-call analyst used to persist it.
-    const oldScene = { location: "Forest", description: "Dark pines", characters_present: ["Borin", "Lyra"], important_visual_elements: ["mist"] };
+    const oldScene = { location: "Forest", description: "Dark pines", characters_present: ["Tobin", "Sela"], important_visual_elements: ["mist"] };
     await pool.query("UPDATE game_sessions SET current_scene = $1 WHERE campaign_id = $2 AND slug = $3", [JSON.stringify(oldScene), CAMPAIGN, id]);
     await pool.query(
       `INSERT INTO chunks (session_id, index, status, analysis, started_at)
@@ -866,7 +866,7 @@ test("pre-split analysis with string[] characters_present loads as ScenePresence
       [JSON.stringify({ summary: "s", current_scene: oldScene, generate_image: false, reason: "r", image_prompt: "" }), CAMPAIGN, id],
     );
 
-    const expected = [{ name: "Borin", present: true }, { name: "Lyra", present: true }];
+    const expected = [{ name: "Tobin", present: true }, { name: "Sela", present: true }];
 
     const second = new SessionManager(pool, dir, 10);
     await second.continueExisting(CAMPAIGN, id);

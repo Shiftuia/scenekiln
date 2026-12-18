@@ -417,7 +417,7 @@ export async function splitCoreEntity(
   const aliasesToMove = splitItems.filter((s) => !isUuid(s));
 
   // Determine new canonical name
-  const newName = splitData.newName || aliasesToMove[0] || `${source.canonical_name} (копия)`;
+  const newName = splitData.newName || aliasesToMove[0] || `${source.canonical_name} (copy)`;
   const remainingAliases = source.aliases.filter((a) => !aliasesToMove.includes(a) && a !== newName);
   const newAliases = aliasesToMove.filter((a) => a !== newName);
 

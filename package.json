@@ -41,6 +41,7 @@
     "test:responsive": "tsx scripts/test-containers.ts test:responsive:offline",
     "test:responsive:offline": "NODE_OPTIONS=--max-old-space-size=1536 tsx --tsconfig public-src/tsconfig.json --import ./src/testing/offline-network-guard.ts --test src/server/responsive-matrix-e2e.test.ts",
     "test:live": "tsx scripts/live-tests.ts",
+    "audit:publish": "tsx scripts/publish-audit.ts",
     "hooks:install": "git config core.hooksPath scripts/git-hooks"
   },
   "dependencies": {

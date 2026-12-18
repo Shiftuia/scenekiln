@@ -36,7 +36,7 @@ function markedUpPriceList(markupPercent: number) {
  * same computeMonthEstimate) the self-host settings calculator. Deliberately
  * never registered when deploymentMode is self-host — a self-host instance
  * must 404 on /pricing and /api/public/pricing, not just hide the link
- * (task brief §"Разделение self-host / hosted"), matching how admin-routes.ts
+ * (task brief §"self-host vs hosted split"), matching how admin-routes.ts
  * stays unregistered when adminToolsEnabled is false.
  */
 export function mountPublicPricingRoutes(app: Express, deps: PricingRouteDeps): void {

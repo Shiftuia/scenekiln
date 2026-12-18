@@ -1,7 +1,7 @@
 // Re-runs fact extraction for a session, either replaying the saved map-step
 // responses (default, no re-paying for extraction) or redoing the map step
-// too (--fresh-map). Card body item 3: "берёт сохранённые ответы шага 1 и
-// заново выполняет шаг 2".
+// too (--fresh-map). Per the task card: takes the saved step-1 answers and
+// re-runs step 2.
 //
 // Usage:
 //   npm run facts:rebuild -- --session <sessionSlug> [--campaign <campaignId>] [--purge] [--fresh-map] [--paid]
@@ -34,8 +34,7 @@
 //                history) but makes no LLM call and writes nothing.
 //                PAID_CALLS_ENABLED in the process's own environment is
 //                irrelevant to this script — see the 2026-09 incident this
-//                is guarding against ("Почему №2 не
-//                сработал").
+//                is guarding against (a re-run that silently did not fire).
 import pg from "pg";
 import { config } from "../src/config.js";
 import { reduceAllProposals, mapChunk, type MapProposal, type MapRelation, type ExtractionCostRecorder, type ExtractionCallRecorder } from "../src/facts/extraction.js";
@@ -217,7 +216,7 @@ async function main() {
     // extractAndReduce uses for a live extraction) rather than one raw
     // reduceSessionFacts call — a session's full proposal/relation set can
     // overflow the reducer's token budget in a single shot — a 37-chunk
-    // session did exactly this on 2026-09-25.
+    // session did exactly this in a real run.
     const before = await graphManager.load(campaignId);
     const graph = await reduceAllProposals(llm, graphManager, campaignId, sessionId, proposals, relations, reducerPrompt, reduceModel, roster, language, recordCall, recordCost);
     const newNodeCount = graph.nodes.length - before.nodes.length;

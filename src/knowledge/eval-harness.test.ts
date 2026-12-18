@@ -8,8 +8,14 @@ import {
   assertSafeDatabase,
   runKnowledgeV2Eval,
   JUDGE_V3,
+  JUDGE_SYSTEM,
+  STAGE_PROMPTS,
+  stageForSystemPrompt,
   type EvalQuestion,
 } from "./eval-harness.js";
+import { ENTITY_SYSTEM, RELATIONS_SYSTEM } from "./notes/prompts.js";
+import { QA_SYSTEM_PROMPT } from "./qa.js";
+import { CORE_MERGE_SYSTEM_PROMPT } from "./core/merge.js";
 import type { LLMProvider, LLMCompletionRequest } from "../llm/provider.js";
 import type { EmbeddingProvider, EmbedResult } from "./embeddings.js";
 
@@ -23,115 +29,116 @@ class CountingFakeLlmProvider implements LLMProvider {
 
   async complete(request: LLMCompletionRequest): Promise<string> {
     this.callCount++;
-    const sys = request.system ?? "";
+    // Route on the same exported prompt constants the harness uses (no substring sniffing).
+    const stage = stageForSystemPrompt(request.system);
     request.onUsage?.({ model: request.model ?? "test-model", costUsd: 0.001 });
 
     // Step K2: Call 1 (entities)
-    if (sys.includes("Задача шага 1") || sys.includes("список сущностей")) {
+    if (request.system === ENTITY_SYSTEM) {
       return JSON.stringify({
         entities: [
           {
-            name: "Торин",
+            name: "Tobin Ash",
             type: "character",
             role: "pc",
-            aliases: ["Торин Дубощит"],
-            description: "Гном-воин в тяжелых латах",
+            aliases: ["Tobin the Bold"],
+            description: "Dwarf warrior in heavy plate",
             status: "active",
             known: true,
-            quotes: [{ chunk: 0, text: "Я Торин, воин Подгорного Царства." }],
+            quotes: [{ chunk: 0, text: "I am Tobin Ash, a warrior of the Under-Kingdom." }],
           },
           {
-            name: "Элария",
+            name: "Sela Vane",
             type: "character",
             role: "pc",
             aliases: [],
-            description: "Эльфийка-плут с кинжалами",
+            description: "Elven rogue with daggers",
             status: "active",
             known: true,
-            quotes: [{ chunk: 0, text: "Меня зовут Элария." }],
+            quotes: [{ chunk: 0, text: "My name is Sela Vane." }],
           },
           {
-            name: "Барнак",
+            name: "Old Harl",
             type: "character",
             role: "npc",
-            aliases: ["Трактирщик"],
-            description: "Хозяин таверны Серебряный Олень",
+            aliases: ["Innkeeper"],
+            description: "Owner of the Silver Stag tavern",
             status: "active",
             known: false,
-            quotes: [{ chunk: 0, text: "Добро пожаловать в Серебряный Олень." }],
+            quotes: [{ chunk: 0, text: "Welcome to the Silver Stag." }],
           },
         ],
       });
     }
 
     // Step K2: Call 2 (relations/threads/route)
-    if (sys.includes("Задача шага 2") || sys.includes("связи, сюжетные нити")) {
+    if (request.system === RELATIONS_SYSTEM) {
       return JSON.stringify({
         relations: [
           {
-            from: "Барнак",
-            to: "Торин",
-            label: "дает поручение",
+            from: "Old Harl",
+            to: "Tobin Ash",
+            label: "gives a task",
             type_hint: "supports",
             when: "now",
             certainty: "high",
-            quote: { chunk: 0, text: "Найдите украденный амулет в пещерах гоблинов." },
+            quote: { chunk: 0, text: "Find the stolen amulet in the goblin caves." },
           },
         ],
         threads: [
           {
-            title: "Поиски серебряного амулета",
+            title: "Search for the silver amulet",
             status: "open",
-            description: "Трактирщик Барнак попросил вернуть амулет",
-            given_by: "Барнак",
-            involved: ["Торин", "Элария"],
-            quote: { chunk: 0, text: "Найдите украденный амулет в пещерах гоблинов." },
+            description: "Old Harl asked for the amulet to be returned",
+            given_by: "Old Harl",
+            involved: ["Tobin Ash", "Sela Vane"],
+            quote: { chunk: 0, text: "Find the stolen amulet in the goblin caves." },
           },
         ],
         route: [
           {
-            place: "Таверна Серебряный Олень",
-            parent: "Поселок",
+            place: "The Silver Stag tavern",
+            parent: "Greywater",
             chunk_from: 0,
             chunk_to: 0,
-            what_happened: "Партия взяла задание у Барнака",
-            quote: { chunk: 0, text: "Добро пожаловать в Серебряный Олень." },
+            what_happened: "The party took the quest from Old Harl",
+            quote: { chunk: 0, text: "Welcome to the Silver Stag." },
           },
         ],
       });
     }
 
     // Step K3: Core merge
-    if (sys.includes("Ты — ассистент мастера D&D, обновляющий ядро")) {
+    if (request.system === CORE_MERGE_SYSTEM_PROMPT) {
       return JSON.stringify({
         operations: [
-          { op: "create", new_id: "Торин" },
-          { op: "create", new_id: "Элария" },
-          { op: "create", new_id: "Барнак" },
-          { op: "create", new_id: "Поиски серебряного амулета" },
+          { op: "create", new_id: "Tobin Ash" },
+          { op: "create", new_id: "Sela Vane" },
+          { op: "create", new_id: "Old Harl" },
+          { op: "create", new_id: "Search for the silver amulet" },
         ],
       });
     }
 
     // Step K4: Q&A answer
-    if (sys.includes("Ты отвечаешь мастеру D&D на вопросы")) {
+    if (request.system === QA_SYSTEM_PROMPT) {
       const userText = typeof request.user === "string" ? request.user : JSON.stringify(request.user);
-      if (userText.includes("Барнак") || userText.includes("задание")) {
+      if (userText.includes("Old Harl") || userText.includes("quest")) {
         return JSON.stringify({
-          answer: "Задание найти амулет дал трактирщик Барнак.",
+          answer: "The quest to find the amulet was given by the innkeeper Old Harl.",
           citations: [{ kind: "record", id: "dummy-id-1", session_id: 1, chunk_index: 0 }],
           confidence: "high",
         });
       }
       return JSON.stringify({
-        answer: "В записях этого нет",
+        answer: "Not in the record",
         citations: [],
         confidence: "low",
       });
     }
 
     // Step Judge: Judge v3
-    if (sys.includes("Ты — строгий судья ответов на вопросы о кампании D&D")) {
+    if (stage === "judge") {
       const userText = typeof request.user === "string" ? request.user : "";
       const items = JSON.parse(userText) as Array<{ id: string; answerable: boolean; question: string }>;
       return JSON.stringify({
@@ -210,7 +217,7 @@ test("K6: dry-run mode estimates size and cost without calling DB or providers",
     await mkdir(sessionDir, { recursive: true });
     await writeFile(
       path.join(sessionDir, "chunk-001.txt"),
-      "[00:01] Speaker 1: Я Торин, воин Подгорного Царства.\n[00:05] Speaker 2: Меня зовут Элария.",
+      "[00:01] Speaker 1: I am Tobin Ash, a warrior of the Under-Kingdom.\n[00:05] Speaker 2: My name is Sela Vane.",
     );
 
     const questionsPath = path.join(tmpDir, "questions.json");
@@ -219,9 +226,9 @@ test("K6: dry-run mode estimates size and cost without calling DB or providers",
         id: "q1",
         category: "characters",
         session: "2026-09-10_sess1",
-        question: "Как зовут воина?",
-        reference_answer: "Торин",
-        must_include: ["Торин"],
+        question: "What is the warrior called?",
+        reference_answer: "Tobin Ash",
+        must_include: ["Tobin Ash"],
         answerable: true,
       },
     ];
@@ -271,9 +278,28 @@ test("K6: requires KV2_EVAL_STOP_USD when not in dry-run mode", async () => {
 });
 
 test("K6: judge v3 prompt incorporates strict rules", () => {
-  assert.ok(JUDGE_V3.includes("ЖЁСТКИЕ ПРАВИЛА"));
+  assert.ok(JUDGE_V3.includes("HARD RULES"));
   assert.ok(JUDGE_V3.includes("hallucination > incorrect > partial"));
-  assert.ok(JUDGE_V3.includes("Для answerable=true: «нет данных» → no_data."));
+  assert.ok(JUDGE_V3.includes('For answerable=true: "no data" -> no_data.'));
+  assert.ok(!JUDGE_V3.includes("the hallucination verdict is not used"));
+});
+
+test("K6: JUDGE_V3 is a genuinely different prompt from JUDGE_SYSTEM", () => {
+  assert.notEqual(JUDGE_V3, JUDGE_SYSTEM);
+  assert.ok(!JUDGE_SYSTEM.includes("HARD RULES"));
+});
+
+test("K6: stage routing table maps each exported prompt constant to its stage", () => {
+  assert.equal(stageForSystemPrompt(ENTITY_SYSTEM), "notes");
+  assert.equal(stageForSystemPrompt(RELATIONS_SYSTEM), "notes");
+  assert.equal(stageForSystemPrompt(CORE_MERGE_SYSTEM_PROMPT), "core");
+  assert.equal(stageForSystemPrompt(QA_SYSTEM_PROMPT), "qa");
+  assert.equal(stageForSystemPrompt(JUDGE_SYSTEM), "judge");
+  assert.equal(stageForSystemPrompt(JUDGE_V3), "judge");
+  assert.equal(stageForSystemPrompt("some unrelated prompt"), "general");
+  assert.equal(stageForSystemPrompt(undefined), "general");
+  // Every routed prompt is distinct, so no entry can shadow another.
+  assert.equal(new Set(STAGE_PROMPTS.map(([prompt]) => prompt)).size, STAGE_PROMPTS.length);
 });
 
 test("K6: refuses to write into an outDir with a foreign REPORT.md unless force is set", async () => {
@@ -282,7 +308,7 @@ test("K6: refuses to write into an outDir with a foreign REPORT.md unless force 
     const transcriptsDir = path.join(tmpDir, "transcripts");
     const sessionDir = path.join(transcriptsDir, "2026-09-10_sess1", "transcripts");
     await mkdir(sessionDir, { recursive: true });
-    await writeFile(path.join(sessionDir, "chunk-001.txt"), "[00:01] Speaker 1: Тест.");
+    await writeFile(path.join(sessionDir, "chunk-001.txt"), "[00:01] Speaker 1: Test.");
 
     const questionsPath = path.join(tmpDir, "questions.json");
     await writeFile(questionsPath, "[]");
@@ -331,7 +357,7 @@ test("K7c: a core-index-done marker left over from a different campaign/session 
     await mkdir(sessDir, { recursive: true });
     await writeFile(
       path.join(sessDir, "chunk-001.txt"),
-      "[00:01] Speaker 1: Я Торин, воин Подгорного Царства.\n[00:05] Speaker 2: Меня зовут Элария.\n[00:10] Speaker 3: Добро пожаловать в Серебряный Олень. Найдите украденный амулет в пещерах гоблинов.",
+      "[00:01] Speaker 1: I am Tobin Ash, a warrior of the Under-Kingdom.\n[00:05] Speaker 2: My name is Sela Vane.\n[00:10] Speaker 3: Welcome to the Silver Stag. Find the stolen amulet in the goblin caves.",
       "utf-8",
     );
 
@@ -340,9 +366,9 @@ test("K7c: a core-index-done marker left over from a different campaign/session 
         id: "q1",
         category: "quests",
         session: "sess1",
-        question: "Кто дал героям задание найти амулет?",
-        reference_answer: "Трактирщик Барнак",
-        must_include: ["Барнак"],
+        question: "Who gave the heroes the quest to find the amulet?",
+        reference_answer: "The innkeeper Old Harl",
+        must_include: ["Old Harl"],
         answerable: true,
       },
     ];
@@ -396,7 +422,7 @@ test("K7c: a cached notes JSON file is persisted into a fresh DB before K3/K4, n
     await mkdir(sessDir, { recursive: true });
     await writeFile(
       path.join(sessDir, "chunk-001.txt"),
-      "[00:01] Speaker 1: Я Торин, воин Подгорного Царства.",
+      "[00:01] Speaker 1: I am Tobin Ash, a warrior of the Under-Kingdom.",
       "utf-8",
     );
 
@@ -405,9 +431,9 @@ test("K7c: a cached notes JSON file is persisted into a fresh DB before K3/K4, n
         id: "q1",
         category: "quests",
         session: "sess1",
-        question: "Кто дал героям задание найти амулет?",
-        reference_answer: "Трактирщик Барнак",
-        must_include: ["Барнак"],
+        question: "Who gave the heroes the quest to find the amulet?",
+        reference_answer: "The innkeeper Old Harl",
+        must_include: ["Old Harl"],
         answerable: true,
       },
     ];
@@ -424,14 +450,14 @@ test("K7c: a cached notes JSON file is persisted into a fresh DB before K3/K4, n
         data: {
           entities: [
             {
-              name: "Барнак",
+              name: "Old Harl",
               type: "character",
               role: "npc",
               aliases: [],
-              description: "Хозяин таверны",
+              description: "Tavern owner",
               status: "active",
               known: false,
-              quotes: [{ chunk: 0, text: "Найдите украденный амулет в пещерах гоблинов." }],
+              quotes: [{ chunk: 0, text: "Find the stolen amulet in the goblin caves." }],
             },
           ],
           relations: [],
@@ -479,13 +505,13 @@ test("K6: end-to-end evaluation harness with fake provider, golden set, and resu
 
     await writeFile(
       path.join(s1Dir, "chunk-001.txt"),
-      "[00:01] Speaker 1: Я Торин, воин Подгорного Царства.\n[00:05] Speaker 2: Меня зовут Элария.\n[00:10] Speaker 3: Добро пожаловать в Серебряный Олень. Найдите украденный амулет в пещерах гоблинов.",
+      "[00:01] Speaker 1: I am Tobin Ash, a warrior of the Under-Kingdom.\n[00:05] Speaker 2: My name is Sela Vane.\n[00:10] Speaker 3: Welcome to the Silver Stag. Find the stolen amulet in the goblin caves.",
       "utf-8",
     );
 
     await writeFile(
       path.join(s2Dir, "chunk-001.txt"),
-      "[00:01] Speaker 1: Мы нашли пещеры гоблинов.\n[00:05] Speaker 2: Вот предводитель Гришка! Мы победили его и забрали серебряный амулет.",
+      "[00:01] Speaker 1: We found the goblin caves.\n[00:05] Speaker 2: Here is the leader Snag! We beat him and took the silver amulet.",
       "utf-8",
     );
 
@@ -495,27 +521,27 @@ test("K6: end-to-end evaluation harness with fake provider, golden set, and resu
         id: "q1",
         category: "quests",
         session: "2026-09-10_sess1",
-        question: "Кто дал героям задание найти амулет?",
-        reference_answer: "Трактирщик Барнак",
-        must_include: ["Барнак"],
+        question: "Who gave the heroes the quest to find the amulet?",
+        reference_answer: "The innkeeper Old Harl",
+        must_include: ["Old Harl"],
         answerable: true,
       },
       {
         id: "q2",
         category: "monsters",
         session: "2026-09-15_sess2",
-        question: "У кого герои забрали амулет?",
-        reference_answer: "У гоблина Гришки",
-        must_include: ["Гришка"],
+        question: "Who did the heroes take the amulet from?",
+        reference_answer: "From the goblin Snag",
+        must_include: ["Snag"],
         answerable: true,
       },
       {
         id: "q3",
         category: "meta",
         session: "multi",
-        question: "Сколько золотых монет обещал трактирщик?",
-        reference_answer: "В записях не указана точная сумма",
-        must_include: ["нет данных"],
+        question: "How many gold coins did the innkeeper promise?",
+        reference_answer: "The record does not give an exact amount",
+        must_include: ["no data"],
         answerable: false,
       },
     ];
@@ -525,9 +551,9 @@ test("K6: end-to-end evaluation harness with fake provider, golden set, and resu
     // 3. Synthetic golden set
     const golden = {
       nodes: [
-        { id: "1", name: "Торин", aliases: ["Торин Дубощит"], confidence: "high" as const },
-        { id: "2", name: "Элария", confidence: "high" as const },
-        { id: "3", name: "Барнак", confidence: "high" as const },
+        { id: "1", name: "Tobin Ash", aliases: ["Tobin the Bold"], confidence: "high" as const },
+        { id: "2", name: "Sela Vane", confidence: "high" as const },
+        { id: "3", name: "Old Harl", confidence: "high" as const },
       ],
       edges: [
         { id: "e1", from: "3", to: "1", type: "supports", importance: "core" as const, confidence: "high" as const },

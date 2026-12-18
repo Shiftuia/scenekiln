@@ -56,6 +56,7 @@ export class LlmNarrationScriptSource implements NarrationScriptSource {
   }
 }
 
+// Intentional Russian: this is the user-facing bridge sentence narrated for the Russian recap language.
 const NO_CAPTION_BRIDGE: Record<string, string> = {
   ru: "И вот что случилось дальше.",
 };

@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { buildVisualCardUserPrompt, generateVisualCards, VISUAL_CARD_MODEL, VISUAL_CARD_SYSTEM_PROMPT, type VisionCompletion } from "./visual-cards.js";
 
 const ROSTER = [
-  { id: "a", name: "Борин Медный", description: "Дворф. Балагур. На референсном фото в центре." },
-  { id: "b", name: "Ведущий", description: "Гейм-мастер. На фото отсутствует." },
+  { id: "a", name: "Mira Thornfield", description: "Dwarf. Joker. In the centre of the reference photo." },
+  { id: "b", name: "Game Master", description: "Game master. Not in the photo." },
 ];
 
 test("generateVisualCards sends the vision model, both prompts, and the photo; maps the proposal back by roster id", async () => {
@@ -27,7 +27,7 @@ test("generateVisualCards sends the vision model, both prompts, and the photo; m
   assert.deepEqual(seen?.image, { path: "/tmp/photo.png", mimeType: "image/png" });
   assert.equal(seen?.user, buildVisualCardUserPrompt(ROSTER, true));
   assert.match(seen?.user ?? "", /The attached image is the party reference photo\./);
-  assert.match(seen?.user ?? "", /- id: a\n {2}name: Борин Медный\n {2}description: Дворф/);
+  assert.match(seen?.user ?? "", /- id: a\n {2}name: Mira Thornfield\n {2}description: Dwarf/);
   // Prompt guidance the task requires: visual only, English, no player names, mark absentees, forbid props/scene leakage.
   assert.match(VISUAL_CARD_SYSTEM_PROMPT, /ENGLISH/);
   assert.match(VISUAL_CARD_SYSTEM_PROMPT, /no personality/);
@@ -38,8 +38,8 @@ test("generateVisualCards sends the vision model, both prompts, and the photo; m
   assert.match(VISUAL_CARD_SYSTEM_PROMPT, /Leave photoLocation as an empty string/);
 
   assert.deepEqual(cards, [
-    { characterId: "a", name: "Борин Медный", visual: "Dwarf man, braided auburn beard, fur mantle, greatsword.", photoLocation: "in the centre", anchor: "the stocky dwarf man" },
-    { characterId: "b", name: "Ведущий", visual: "Not depicted; no fixed appearance.", photoLocation: "", anchor: "the game master" },
+    { characterId: "a", name: "Mira Thornfield", visual: "Dwarf man, braided auburn beard, fur mantle, greatsword.", photoLocation: "in the centre", anchor: "the stocky dwarf man" },
+    { characterId: "b", name: "Game Master", visual: "Not depicted; no fixed appearance.", photoLocation: "", anchor: "the game master" },
   ]);
 });
 
@@ -47,8 +47,8 @@ test("without a photo the user prompt says so and every location hint is forced 
   const vision: VisionCompletion = async () => '```json\n{"characters":[{"id":"a","visual":"Dwarf man.","photoLocation":"in the centre","anchor":"the dwarf man"}]}\n```';
   const cards = await generateVisualCards(vision, { roster: ROSTER });
   assert.deepEqual(cards, [
-    { characterId: "a", name: "Борин Медный", visual: "Dwarf man.", photoLocation: "", anchor: "the dwarf man" },
-    { characterId: "b", name: "Ведущий", visual: "", photoLocation: "", anchor: "" },
+    { characterId: "a", name: "Mira Thornfield", visual: "Dwarf man.", photoLocation: "", anchor: "the dwarf man" },
+    { characterId: "b", name: "Game Master", visual: "", photoLocation: "", anchor: "" },
   ]);
   assert.match(buildVisualCardUserPrompt(ROSTER, false), /NO reference photo/);
 });

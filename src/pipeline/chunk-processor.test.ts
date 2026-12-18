@@ -191,7 +191,7 @@ test("story does not hold up image generation and its failure leaves a completed
       return analystJson(true);
     } };
     const deps: ChunkProcessorDeps = {
-      transcription: { async transcribe() { return { text: "[00:01] Speaker 0: Borin enters the cave." }; } },
+      transcription: { async transcribe() { return { text: "[00:01] Speaker 0: Tobin enters the cave." }; } },
       llm, image: { async generateImage() { imageStarted(); return { imageBuffer: Buffer.from("fake-png"), mimeType: "image/png" }; } },
       session, dirs, campaign: campaignWithoutPhoto, deleteAudioAfterProcessing: false,
       getModels: () => ({ story: "google/gemini-3.1-flash-lite" }),
@@ -334,6 +334,7 @@ test("deleteAudioAfterProcessing=true keeps the audio file when transcription fa
 test("campaign language reaches transcription and preserves a recorded code-switched response", async () => {
   await withSession(async ({ session, dirs }) => {
     const chunk = session.createChunk(0, "/fake/chunk-001.webm");
+    // Intentional Cyrillic: proves a recorded code-switched (Russian + English) transcript is preserved verbatim.
     const recordedResponse = "Мы заходим в dungeon, и ranger casts Magic Missile.";
     const transcription: TranscriptionProvider = {
       async transcribe(req) {
@@ -411,7 +412,7 @@ test("scene change triggers the prompt writer (which never sees the transcript) 
   await withSession(async ({ session, dirs, CAMPAIGN }) => {
     const chunk = session.createChunk(0, "/fake/chunk-001.wav");
 
-    const transcription: TranscriptionProvider = { async transcribe() { return { text: "They enter a glowing cave, весь в кровище." }; } };
+    const transcription: TranscriptionProvider = { async transcribe() { return { text: "They enter a glowing cave, covered in gore." }; } };
     const llm = twoCallLlm(analystJson(true), writerJson({ shot: "A cinematic cave scene" }));
     let generatedRequest: Parameters<ImageProvider["generateImage"]>[0] | undefined;
     const image: ImageProvider = {
@@ -449,18 +450,18 @@ test("scene change triggers the prompt writer (which never sees the transcript) 
     const [a, b] = llm.requests;
     assert.equal(a.model, "model-a");
     assert.equal(a.temperature, 0.2);
-    assert.match(a.user, /кровище/);
+    assert.match(a.user, /covered in gore/);
     assert.match(a.system, /blood on blades and armour/);
     assert.match(a.system, /dismemberment/i);
     assert.doesNotMatch(a.system, /Keep current_scene free of gore: no blood/);
     assert.equal(b.model, "model-b");
     assert.equal(b.temperature, 0.5);
     assert.equal(b.jsonSchema?.name, "visual_direction");
-    assert.doesNotMatch(b.user, /кровище|glowing cave/, "prompt writer must never see the transcript");
+    assert.doesNotMatch(b.user, /covered in gore|glowing cave/, "prompt writer must never see the transcript");
     assert.doesNotMatch(b.system, /transcript of/i);
     assert.match(b.system, /blood on blades and armour/);
     assert.match(b.system, /gore remain forbidden/);
-    assert.equal(final.analysis?.promptVersion, "analyst@8,writer@4");
+    assert.equal(final.analysis?.promptVersion, "analyst@9,writer@4");
     assert.deepEqual(final.analysis?.models, { analyst: "model-a", promptWriter: "model-b" });
     assert.deepEqual(final.analysis?.character_actions, [{ name: "Fighter", action: "raises a torch" }]);
   });
@@ -472,7 +473,7 @@ test("a recapCaption on the analyst response is persisted onto the chunk with it
 
     const transcription: TranscriptionProvider = { async transcribe() { return { text: "They enter a glowing cave." }; } };
     const llm = twoCallLlm(
-      analystJson(true, { recapCaption: "Борин первым вошёл в светящуюся пещеру." }),
+      analystJson(true, { recapCaption: "Tobin was the first to enter the glowing cave." }),
       writerJson(),
     );
     const image: ImageProvider = {
@@ -485,7 +486,7 @@ test("a recapCaption on the analyst response is persisted onto the chunk with it
     await processChunk(deps, chunk);
 
     const final = session.getChunk(chunk.id)!;
-    assert.equal(final.recapCaption, "Борин первым вошёл в светящуюся пещеру.");
+    assert.equal(final.recapCaption, "Tobin was the first to enter the glowing cave.");
     assert.ok(final.recapCaptionGeneratedAt);
     assert.ok(final.imagePath, "the caption rides the same call that produced the image");
   });
@@ -661,7 +662,7 @@ test("silent-chunk guard: an (almost) empty transcript is saved but analysis is 
     const transcription: TranscriptionProvider = {
       async transcribe() {
         // mai-transcribe-2 on near-silence: no segments, a couple of words.
-        return { text: "Ага.", segments: undefined };
+        return { text: "Uh-huh.", segments: undefined };
       },
     };
     const llm: LLMProvider = { async complete() { throw new Error("analyst must not run on an empty transcript"); } };
@@ -673,8 +674,8 @@ test("silent-chunk guard: an (almost) empty transcript is saved but analysis is 
     const final = session.getChunk(chunk.id)!;
     assert.equal(final.status, "DONE");
     assert.equal(final.skipReason, "skipped: silent/too short");
-    assert.equal(final.transcript, "Ага.");
-    assert.equal(await readFile(path.join(dirs.transcripts, "chunk-001.txt"), "utf-8"), "Ага.");
+    assert.equal(final.transcript, "Uh-huh.");
+    assert.equal(await readFile(path.join(dirs.transcripts, "chunk-001.txt"), "utf-8"), "Uh-huh.");
     assert.equal(final.analysis, undefined);
   });
 });
@@ -1233,7 +1234,7 @@ test("billing gate: unconfigured billing (no ledger wired) never gates the pipel
   });
 });
 
-test("billing gate: self-host edition's spend gate always allows, even at a $0 billing balance — self-host has no dollar balance to enforce (regression for the 2026-09-25 live-site bug)", async () => {
+test("billing gate: self-host edition's spend gate always allows, even at a $0 billing balance — self-host has no dollar balance to enforce (regression for a live-site bug)", async () => {
   await withSession(async ({ session, dirs }) => {
     const pool = await testPool();
     const billing = new BillingLedger(pool);

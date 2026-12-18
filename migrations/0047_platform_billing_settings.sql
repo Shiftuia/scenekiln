@@ -1,5 +1,5 @@
--- Platform-admin-configurable billing rates (task: "правятся админом без
--- деплоя"): markup on platform-mode generations and the hosting fee on
+-- Platform-admin-configurable billing rates (task: editable by the admin without a
+-- deploy): markup on platform-mode generations and the hosting fee on
 -- BYO-key generations, both as percentages. Decoupled from app_settings
 -- (0032) because that table already has a different in-memory refresh
 -- mechanism (NOTIFY-driven) tuned for model-id/test-mode fields; billing

@@ -25,8 +25,9 @@ function renderGraphForPrompt(graph: CampaignGraph): string {
   return `ENTITIES:\n${nodeLines.join("\n") || "(none)"}\n\nRELATIONS:\n${edgeLines.join("\n") || "(none)"}`;
 }
 
-/** Case/ё-е-folded substring match, same normalization the extraction pipeline already uses for roster/tempName matching (extraction.ts's `fold`/`matchesRoster`). */
+/** Case/Russian ё-е-folded substring match, same normalization the extraction pipeline already uses for roster/tempName matching (extraction.ts's `fold`/`matchesRoster`). */
 function fold(s: string): string {
+  // ё/е folding is intentional: Russian questions and names use the two spellings interchangeably.
   return s.trim().toLowerCase().replace(/ё/g, "е");
 }
 

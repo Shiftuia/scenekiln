@@ -16,6 +16,7 @@ const { createEdition } = await import("../../identity/edition.js");
 const { buildSessionNotes, enqueueNotesForEndedSession } = await import("./notes-builder.js");
 const { getSessionNotes } = await import("./storage.js");
 import type { LLMProvider, LLMCompletionRequest } from "../../llm/provider.js";
+import { LABEL_KNOWN } from "./prompts.js";
 
 async function newAccount(pool: pg.Pool, fundUsd = 0): Promise<number> {
   const res = await pool.query<{ id: string }>(
@@ -43,7 +44,7 @@ async function balance(pool: pg.Pool, accountId: number): Promise<number> {
   return Number(res.rows[0]?.balance_micros_usd ?? 0);
 }
 
-/** Sets up a test campaign with 1 or 2 sessions and chunks in Russian. */
+/** Sets up a test campaign with 1 or 2 sessions and chunks. */
 async function setupCampaignFixture(fundUsd = 1.0) {
   const pool = await testPool();
   const dir = await mkdtemp(path.join(tmpdir(), "k2-notes-fixture-"));
@@ -51,12 +52,12 @@ async function setupCampaignFixture(fundUsd = 1.0) {
   const ownerId = String(accountId);
 
   const campaignMgr = new CampaignManager(pool, dir);
-  const created = await campaignMgr.createCampaign("Тайна Серебряного Пика", undefined, ownerId);
+  const created = await campaignMgr.createCampaign("The Lantern Road", undefined, ownerId);
   const campaignId = created.id;
 
   // Add characters
-  await campaignMgr.addCharacter(campaignId, "Торин", "Воин", undefined, { visual: "Гном в латах" });
-  await campaignMgr.addCharacter(campaignId, "Элария", "Плут", undefined, { visual: "Эльфийка с кинжалами" });
+  await campaignMgr.addCharacter(campaignId, "Tobin Ash", "Warrior", undefined, { visual: "Dwarf in plate armor" });
+  await campaignMgr.addCharacter(campaignId, "Sela Vane", "Rogue", undefined, { visual: "Elf with daggers" });
 
   const billing = new BillingLedger(pool);
   const edition = createEdition("hosted", billing);
@@ -86,7 +87,7 @@ async function addSessionWithTranscript(
     `INSERT INTO game_sessions (campaign_id, slug, name, chunk_duration_seconds, lifecycle)
      VALUES ($1, $2, $3, 300, 'ENDED')
      RETURNING id`,
-    [campaignId, sessionSlug, `Сессия ${sessionSlug}`],
+    [campaignId, sessionSlug, `Session ${sessionSlug}`],
   );
   const dbSessionId = sessionRes.rows[0].id;
 
@@ -110,9 +111,9 @@ test("K2 notes builder: full flow, ledger reserve -> settle, quote verification,
   const f = await setupCampaignFixture(0.5); // Funded $0.50
   try {
     const session1Slug = "session-01";
-    const transcriptChunk1 = `[00:01] Speaker 1: Мы прибыли в деревню Ольховка по поручению бургомистра Вейна.
-[00:05] Speaker 2: Бургомистр Вейн просит нас расследовать нападения гоблинов на торговый тракт.
-[00:10] Speaker 1: Староста трактира «Хмельной вепрь» Гаррет даёт нам ключ от подвала.`;
+    const transcriptChunk1 = `[00:01] Speaker 1: We arrived in the village of Greywater on the orders of Old Harl.
+[00:05] Speaker 2: Old Harl asks us to investigate goblin attacks on the trade road.
+[00:10] Speaker 1: The keeper of the Drunken Boar tavern, Dara, gives us the cellar key.`;
 
     const dbSessionId = await addSessionWithTranscript(
       f.pool,
@@ -133,24 +134,24 @@ test("K2 notes builder: full flow, ledger reserve -> settle, quote verification,
           return JSON.stringify({
             entities: [
               {
-                name: "Бургомистр Вейн",
+                name: "Old Harl",
                 type: "character",
                 role: "npc",
-                aliases: ["Вейн"],
-                description: "Глава деревни Ольховка, выдал задание.",
-                status: "жив",
+                aliases: ["Harl"],
+                description: "Elder of the village of Greywater, gave the quest.",
+                status: "alive",
                 known: false,
-                quotes: [{ chunk: 0, text: "Бургомистр Вейн просит нас расследовать нападения гоблинов" }],
+                quotes: [{ chunk: 0, text: "Old Harl asks us to investigate goblin attacks" }],
               },
               {
-                name: "Гаррет",
+                name: "Dara",
                 type: "character",
                 role: "npc",
                 aliases: [],
-                description: "Староста трактира «Хмельной вепрь».",
-                status: "жив",
+                description: "Keeper of the Drunken Boar tavern.",
+                status: "alive",
                 known: false,
-                quotes: [{ chunk: 0, text: "Гаррет дает нам ключ от подвала" }],
+                quotes: [{ chunk: 0, text: "Dara, gives us the cellar key" }],
               },
             ],
           });
@@ -159,33 +160,33 @@ test("K2 notes builder: full flow, ledger reserve -> settle, quote verification,
         return JSON.stringify({
           relations: [
             {
-              from: "Гаррет",
-              to: "Бургомистр Вейн",
-              label: "подчиняется",
+              from: "Dara",
+              to: "Old Harl",
+              label: "answers to",
               type_hint: "related_to",
               when: "now",
               certainty: "high",
-              quote: { chunk: 0, text: "Мы прибыли в деревню Ольховка" },
+              quote: { chunk: 0, text: "We arrived in the village of Greywater" },
             },
           ],
           threads: [
             {
-              title: "Нападения гоблинов",
+              title: "Goblin attacks",
               status: "open",
-              description: "Расследовать нападения на тракт.",
-              given_by: "Бургомистр Вейн",
-              involved: ["Бургомистр Вейн"],
-              quote: { chunk: 0, text: "расследовать нападения гоблинов на торговый тракт" },
+              description: "Investigate the attacks on the road.",
+              given_by: "Old Harl",
+              involved: ["Old Harl"],
+              quote: { chunk: 0, text: "investigate goblin attacks on the trade road" },
             },
           ],
           route: [
             {
-              place: "Деревня Ольховка",
+              place: "Greywater village",
               parent: "",
               chunk_from: 0,
               chunk_to: 0,
-              what_happened: "Отряд прибыл в деревню.",
-              quote: { chunk: 0, text: "Мы прибыли в деревню Ольховка" },
+              what_happened: "The party arrived in the village.",
+              quote: { chunk: 0, text: "We arrived in the village of Greywater" },
             },
           ],
         });
@@ -224,8 +225,8 @@ test("K2 notes builder: full flow, ledger reserve -> settle, quote verification,
       [res.notesId],
     );
     assert.equal(records.rows.length, 5); // 2 entities + 1 relation + 1 thread + 1 place = 5
-    assert.ok(records.rows.some((r) => r.kind === "entity" && r.key === "бургомистр вейн"));
-    assert.ok(records.rows.some((r) => r.kind === "thread" && r.key === "нападения гоблинов"));
+    assert.ok(records.rows.some((r) => r.kind === "entity" && r.key === "old harl"));
+    assert.ok(records.rows.some((r) => r.kind === "thread" && r.key === "goblin attacks"));
 
     // Check idempotency without force: re-running should not call LLM and return skipped_idempotent
     const idempotentRun = await buildSessionNotes(
@@ -249,7 +250,7 @@ test("K2 notes builder: insufficient balance marks status skipped_insufficient_b
   try {
     const sessionSlug = "session-unfunded";
     await addSessionWithTranscript(f.pool, f.dir, f.campaignId, sessionSlug, [
-      "[00:01] Speaker 1: В таверне шумно.",
+      "[00:01] Speaker 1: The tavern is noisy.",
     ]);
 
     const throwingLlm: LLMProvider = {
@@ -292,10 +293,10 @@ test("K2 notes builder: passes known entities from prior session notes to second
     const s2Slug = "session-02";
 
     await addSessionWithTranscript(f.pool, f.dir, f.campaignId, s1Slug, [
-      "[00:01] Speaker 1: Мы спасли торговца Олафа.",
+      "[00:01] Speaker 1: We saved the merchant Pell.",
     ]);
     await addSessionWithTranscript(f.pool, f.dir, f.campaignId, s2Slug, [
-      "[00:01] Speaker 1: Торговец Олаф продает нам целебные зелья в благодарность.",
+      "[00:01] Speaker 1: Merchant Pell sells us healing potions in gratitude.",
     ]);
 
     let promptUserHeaders: string[] = [];
@@ -306,14 +307,14 @@ test("K2 notes builder: passes known entities from prior session notes to second
         return JSON.stringify({
           entities: [
             {
-              name: "Торговец Олаф",
+              name: "Merchant Pell",
               type: "character",
               role: "npc",
-              aliases: ["Олаф"],
-              description: "Благодарный купец.",
-              status: "жив",
+              aliases: ["Pell"],
+              description: "A grateful merchant.",
+              status: "alive",
               known: true,
-              quotes: [{ chunk: 0, text: "Торговец Олаф" }],
+              quotes: [{ chunk: 0, text: "Merchant Pell" }],
             },
           ],
           relations: [],
@@ -330,10 +331,10 @@ test("K2 notes builder: passes known entities from prior session notes to second
     promptUserHeaders = [];
     await buildSessionNotes(f.pool, f.dir, trackingLlm, f.campaignId, s2Slug, {}, f.spendGate);
 
-    // Verify session 2 prompt included Торговец Олаф in "ИЗВЕСТНО ИЗ ПРОШЛЫХ СЕССИЙ"
+    // Verify session 2 prompt included Merchant Pell in the KNOWN FROM PAST SESSIONS block
     assert.ok(promptUserHeaders.length >= 1);
-    assert.match(promptUserHeaders[0], /ИЗВЕСТНО ИЗ ПРОШЛЫХ СЕССИЙ/);
-    assert.match(promptUserHeaders[0], /Торговец Олаф/);
+    assert.match(promptUserHeaders[0], new RegExp(LABEL_KNOWN));
+    assert.match(promptUserHeaders[0], /Merchant Pell/);
   } finally {
     await f.cleanup();
   }
@@ -344,7 +345,7 @@ test("K2 notes builder extra: provider error after first call marks status faile
   try {
     const sessionSlug = "session-partial-fail";
     await addSessionWithTranscript(f.pool, f.dir, f.campaignId, sessionSlug, [
-      "[00:01] Speaker 1: В таверне шумно. Бургомистр Вейн просит о помощи.",
+      "[00:01] Speaker 1: The tavern is noisy. Old Harl asks for help.",
     ]);
 
     let _call1Count = 0;
@@ -356,13 +357,13 @@ test("K2 notes builder extra: provider error after first call marks status faile
           return JSON.stringify({
             entities: [
               {
-                name: "Бургомистр Вейн",
+                name: "Old Harl",
                 type: "character",
                 role: "npc",
                 aliases: [],
-                description: "Глава города.",
-                status: "жив",
-                quotes: [{ chunk: 0, text: "Бургомистр Вейн" }],
+                description: "Village elder.",
+                status: "alive",
+                quotes: [{ chunk: 0, text: "Old Harl" }],
               },
             ],
           });

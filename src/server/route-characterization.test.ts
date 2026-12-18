@@ -128,7 +128,7 @@ test("characterization: campaign routes (happy, authz, validation)", async () =>
     const viewerId = ownerId + 1;
     await pool.query(
       "INSERT INTO accounts (id, email) OVERRIDING SYSTEM VALUE VALUES ($1, $2), ($3, $4) ON CONFLICT (id) DO NOTHING",
-      [ownerId, `owner-${ownerId}@test.local`, viewerId, `viewer-${viewerId}@test.local`],
+      [ownerId, `owner-${ownerId}@example.test`, viewerId, `viewer-${viewerId}@example.test`],
     );
     await bumpAccountsSequence(pool);
 
@@ -293,7 +293,7 @@ test("characterization: session & chunk routes (happy, authz, validation)", asyn
     const viewerId = ownerId + 1;
     await pool.query(
       "INSERT INTO accounts (id, email) OVERRIDING SYSTEM VALUE VALUES ($1, $2), ($3, $4) ON CONFLICT (id) DO NOTHING",
-      [ownerId, `owner-${ownerId}@test.local`, viewerId, `viewer-${viewerId}@test.local`],
+      [ownerId, `owner-${ownerId}@example.test`, viewerId, `viewer-${viewerId}@example.test`],
     );
     await bumpAccountsSequence(pool);
 
@@ -425,7 +425,7 @@ test("characterization: graph & card routes (happy, authz, validation)", async (
     const viewerId = ownerId + 1;
     await pool.query(
       "INSERT INTO accounts (id, email) OVERRIDING SYSTEM VALUE VALUES ($1, $2), ($3, $4) ON CONFLICT (id) DO NOTHING",
-      [ownerId, `owner-${ownerId}@test.local`, viewerId, `viewer-${viewerId}@test.local`],
+      [ownerId, `owner-${ownerId}@example.test`, viewerId, `viewer-${viewerId}@example.test`],
     );
     await bumpAccountsSequence(pool);
 
@@ -546,7 +546,7 @@ test("characterization: settings, billing & rollcall routes (happy, authz, valid
     const viewerId = ownerId + 1;
     await pool.query(
       "INSERT INTO accounts (id, email) OVERRIDING SYSTEM VALUE VALUES ($1, $2), ($3, $4) ON CONFLICT (id) DO NOTHING",
-      [ownerId, `owner-${ownerId}@test.local`, viewerId, `viewer-${viewerId}@test.local`],
+      [ownerId, `owner-${ownerId}@example.test`, viewerId, `viewer-${viewerId}@example.test`],
     );
     await bumpAccountsSequence(pool);
 
@@ -633,7 +633,7 @@ test("characterization: domain error mappings, recap & rollcall lifecycle, and h
     const ownerId = 600001 + Math.floor(Math.random() * 100000);
     await pool.query(
       "INSERT INTO accounts (id, email) OVERRIDING SYSTEM VALUE VALUES ($1, $2) ON CONFLICT (id) DO NOTHING",
-      [ownerId, `owner-${ownerId}@test.local`],
+      [ownerId, `owner-${ownerId}@example.test`],
     );
     await bumpAccountsSequence(pool);
     const created = await campaign.createCampaign("Domain Campaign", "DM", String(ownerId));

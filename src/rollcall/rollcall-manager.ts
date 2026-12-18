@@ -220,11 +220,11 @@ export class RollcallManager {
   }
 }
 
-/** Rollcall completeness against a roster — "3 из 5" style status for the yellow-triangle warning (card §3). Recording is never blocked by this; it's a UI signal only. */
+/** Rollcall completeness against a roster — "3 of 5" style status for the yellow-triangle warning (card §3). Recording is never blocked by this; it's a UI signal only. */
 export interface RollcallStatus {
   recordedCount: number;
   totalCount: number;
-  /** true only when every roster character has a recorded sample — the sole condition the speaker-attribution stage checks to pick the rollcall-prefix strategy over llm-context (card §4: "Выбор: есть перекличка → rollcall-prefix, иначе llm-context"). A partial rollcall still falls back to llm-context; its recorded samples are not fed as a partial prefix. */
+  /** true only when every roster character has a recorded sample — the sole condition the speaker-attribution stage checks to pick the rollcall-prefix strategy over llm-context (card §4: pick rollcall-prefix when a rollcall exists, otherwise llm-context). A partial rollcall still falls back to llm-context; its recorded samples are not fed as a partial prefix. */
   complete: boolean;
 }
 

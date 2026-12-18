@@ -30,7 +30,7 @@ test("JourneyCanvas: a node without an image renders a styled placeholder instea
       stops: [
         {
           id: "stop-no-img",
-          name: "Таверна У Дракона",
+          name: "The Sunken Mill",
           firstVisitAt: "2026-01-01T00:00:00Z",
           lastVisitAt: "2026-01-01T00:00:00Z",
           visitCount: 1,
@@ -51,7 +51,7 @@ test("JourneyCanvas: a node without an image renders a styled placeholder instea
     // Must render placeholder with the scene initial
     const placeholder = stopGroup.querySelector('[data-testid="node-placeholder"]');
     assert.ok(placeholder, "Should render styled placeholder element");
-    assert.equal(placeholder.textContent?.includes("Т"), true, "Placeholder should contain the initial 'Т'");
+    assert.equal(placeholder.textContent?.includes("T"), true, "Placeholder should contain the initial 'T'");
   } finally {
     cleanup();
     dom.window.document.body.innerHTML = "";

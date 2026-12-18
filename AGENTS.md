@@ -42,6 +42,7 @@ Run commands from the repository root:
 4. **UI Localization**: The user interface is strictly in English. All UI strings, labels, and error messages must be English.
 5. **No Unauthorized Deployment**: Agents do not deploy to production or external environments. Deployment occurs solely on direct human owner command.
 6. **Commits & Changelog**: Use Conventional Commits format. Every change touching `src/`, `public-src/`, or `prompts/` requires an entry in `CHANGELOG.md` under `[Unreleased]` (or `[skip changelog]` in the commit message).
+7. **Publish hygiene**: Everything tracked is English: code, comments, docs, prompts, fixtures, commit-facing files. Intentional Russian support (e.g. `ru` rollcall templates, yo/ye folding of Russian text) lives only in files listed, each with a reason, in `src/testing/publish-hygiene-waivers.ts`; `src/testing/publish-hygiene.test.ts` fails on any other Cyrillic, home-network host/IP, or unshippable path (local data, env files, audio, build output). Fixtures use the synthetic cast of "The Lantern Road", never real players or campaigns. Before making the repo public run `npm run audit:publish -- --history` (needs `gitleaks` on PATH) and read the report.
 
 ## Feature Flags and Disabled Features
 

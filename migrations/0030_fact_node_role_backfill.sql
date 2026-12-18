@@ -4,7 +4,7 @@
 -- existed) still read role=NULL — a campaign imported before role tracking is one of
 -- them (19 nodes, 9 characters, all role=NULL). Backfill using the exact
 -- same rule the code uses at reduce time (matchesRoster in
--- src/facts/extraction.ts): case-insensitive, ё/е folded, against that
+-- src/facts/extraction.ts): case-insensitive, Cyrillic yo/ye folded, against that
 -- node's own campaign's characters.data->>'name'. Additive/idempotent —
 -- only touches character nodes that are still NULL.
 UPDATE fact_nodes fn

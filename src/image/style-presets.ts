@@ -40,7 +40,7 @@ export const LEGACY_CINEMATIC_FRAGMENT =
   "Photorealistic live-action fantasy film still, shot on 35mm anamorphic. Grounded high-fantasy realism: natural anatomy, real skin and fabric textures, practical costumes. Natural cinematic lighting with atmospheric depth, subtle film grain, earthy slightly muted colour grade. Premium big-budget cinematography.";
 
 /**
- * Rewritten per the Kайл audit to name concrete camera/lens/
+ * Rewritten per an image-prompt audit to name concrete camera/lens/
  * grade parameters instead of adjectives like "cinematic" — those read as
  * key-art/render cues to seedream rather than live-action ones. Appended
  * last in the prompt (see compose-prompt.ts), after `medium` opens it.

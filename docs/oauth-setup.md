@@ -4,8 +4,8 @@ Scenekiln's OAuth code is done and safe to leave configured with nothing
 set (both providers' routes are simply not mounted until their client
 id/secret are present — see `src/identity/oauth-routes.ts`). This doc is
 what YOU need to do in each provider's console to turn it on. The agent
-does not register OAuth applications — see the task card's "чего не
-делать" rule.
+does not register OAuth applications — see the task card's "do not"
+rule.
 
 ## Environment variables to set
 

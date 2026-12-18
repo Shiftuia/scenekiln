@@ -127,7 +127,7 @@ export interface ServerDeps {
   generateCharacterSheet?: (campaignId: string, characterId: string, usePhoto: boolean, ownerId?: string) => Promise<unknown>;
   /** "Who's talking" rollcall storage (ADR 0002) — absent means the rollcall routes below 404 and speaker-attribution always uses llm-context, same as chunk-processor's own opt-in. */
   rollcall?: RollcallManager;
-  /** Transcription provider used for post-rollcall STT verification (§5а). */
+  /** Transcription provider used for post-rollcall STT verification (card §5a). */
   transcription?: TranscriptionProvider;
   /** Spend gate for provider call reservations. */
   spendGate?: SpendGate;

@@ -23,7 +23,7 @@ CREATE TABLE entity_cards (
   confidence TEXT NOT NULL DEFAULT 'high',
   -- Mirrors fact_nodes.review_status (unreviewed/confirmed/rejected) so the Cards tab can reuse
   -- the same "confirm/reject a low-confidence item" UX as the graph's Facts review panel — see
-  -- "переиспользовать review низкой уверенности". A rejected card is soft-hidden
+  -- the card "reuse the low-confidence review". A rejected card is soft-hidden
   -- (deleted_at), never re-asserted by a later merge() for the same (campaign, name, type).
   review_status TEXT NOT NULL DEFAULT 'unreviewed',
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -35,7 +35,7 @@ CREATE INDEX idx_entity_cards_campaign ON entity_cards (campaign_id) WHERE delet
 CREATE UNIQUE INDEX idx_entity_cards_campaign_name_type ON entity_cards (campaign_id, lower(name), type) WHERE deleted_at IS NULL;
 
 -- Own watermark/status columns (not shared with fact_extraction_*) so the two pipelines'
--- progress/toggling never interact — "карточки не должны зависеть от графа".
+-- progress/toggling never interact — cards must not depend on the graph.
 ALTER TABLE game_sessions ADD COLUMN card_extraction_last_chunk_index INTEGER NULL;
 ALTER TABLE game_sessions ADD COLUMN card_extraction_status TEXT NULL;
 ALTER TABLE game_sessions ADD COLUMN card_extraction_error TEXT NULL;

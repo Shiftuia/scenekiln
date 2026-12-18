@@ -9,10 +9,10 @@ test("rollcall-prefix strategy: an already-computed speaker map passes through u
   let called = false;
   const result = await stage.run(
     {
-      transcript: "[00:00] Speaker 0: идём в подземелье",
-      roster: [{ name: "Борин" }, { name: "Лора" }],
+      transcript: "[00:00] Speaker 0: heading into the dungeon",
+      roster: [{ name: "Tobin" }, { name: "Sela" }],
       rollcallSpeakerMap: [
-        { label: "Speaker 0", character: "Борин", confidence: "high" },
+        { label: "Speaker 0", character: "Tobin", confidence: "high" },
         { label: "Speaker 1", character: null, confidence: "low" },
       ],
     },
@@ -28,7 +28,7 @@ test("rollcall-prefix strategy: an already-computed speaker map passes through u
   assert.equal(result.costUsd, null);
   assert.equal(result.output.strategy, "rollcall-prefix");
   assert.equal(result.output.speakers.length, 2);
-  assert.equal(result.output.speakers[0].character, "Борин");
+  assert.equal(result.output.speakers[0].character, "Tobin");
 });
 
 test("llm-context strategy: no rollcall map means an LLM call against the roster, with cost captured", async () => {
@@ -36,8 +36,8 @@ test("llm-context strategy: no rollcall map means an LLM call against the roster
   const stage = makeSpeakerAttributionStage();
   const result = await stage.run(
     {
-      transcript: "[00:00] Speaker 0: Борин, прикрой меня\n[00:03] Speaker 1: понял",
-      roster: [{ name: "Борин", description: "воин" }, { name: "Лора", description: "маг" }],
+      transcript: "[00:00] Speaker 0: Tobin, cover me\n[00:03] Speaker 1: got it",
+      roster: [{ name: "Tobin", description: "warrior" }, { name: "Sela", description: "mage" }],
       model: "google/gemini-3.1-flash-lite",
     },
     {
@@ -45,7 +45,7 @@ test("llm-context strategy: no rollcall map means an LLM call against the roster
         async complete(req) {
           request = req;
           req.onUsage?.({ model: req.model!, costUsd: 0.0005 });
-          return JSON.stringify({ speakers: [{ label: "Speaker 0", character: null, confidence: "low" }, { label: "Speaker 1", character: "Борин", confidence: "medium" }] });
+          return JSON.stringify({ speakers: [{ label: "Speaker 0", character: null, confidence: "low" }, { label: "Speaker 1", character: "Tobin", confidence: "medium" }] });
         },
       },
       resolveModel: () => undefined,
@@ -56,7 +56,7 @@ test("llm-context strategy: no rollcall map means an LLM call against the roster
   assert.equal(result.output.strategy, "llm-context");
   assert.equal(result.costUsd, 0.0005);
   assert.match(request!.user, /ROSTER/);
-  assert.match(request!.user, /Борин/);
+  assert.match(request!.user, /Tobin/);
   assert.ok(request!.jsonSchema);
   assert.equal(result.output.speakers.find((s) => s.label === "Speaker 0")!.character, null);
 });
@@ -100,7 +100,7 @@ test("stage_results wiring: a saved rollcall-prefix result replays without a mod
     },
   };
   const stage = makeSpeakerAttributionStage();
-  const input = { transcript: "t", roster: [], rollcallSpeakerMap: [{ label: "Speaker 0", character: "Борин", confidence: "high" as const }] };
+  const input = { transcript: "t", roster: [], rollcallSpeakerMap: [{ label: "Speaker 0", character: "Tobin", confidence: "high" as const }] };
   const ctx = { llm: { async complete() { throw new Error("must not be called"); } }, resolveModel: () => undefined, logger: () => undefined, now: () => new Date() };
   const scope = { campaignId: "camp", sessionId: 1, chunkIndex: 0 };
 
@@ -110,7 +110,7 @@ test("stage_results wiring: a saved rollcall-prefix result replays without a mod
 
   const second = await runStage(stage, input, scope, ctx, { pool: pool as never });
   assert.equal(second.replayed, true);
-  assert.equal(second.output.speakers[0].character, "Борин");
+  assert.equal(second.output.speakers[0].character, "Tobin");
 });
 
 test("speaker-attribution stage version 2 forwards quality and reasons in output", async () => {
@@ -119,8 +119,8 @@ test("speaker-attribution stage version 2 forwards quality and reasons in output
   const result = await stage.run(
     {
       transcript: "text",
-      roster: [{ name: "Борин" }],
-      rollcallSpeakerMap: [{ label: "Speaker 0", character: "Борин", confidence: "high" }],
+      roster: [{ name: "Tobin" }],
+      rollcallSpeakerMap: [{ label: "Speaker 0", character: "Tobin", confidence: "high" }],
       rollcallQuality: "degraded",
       rollcallQualityReasons: ["Rollcall speaker coverage is low"],
     },
@@ -135,8 +135,8 @@ test("§2: a degraded rollcall-prefix result never carries 'high' confidence thr
   const result = await stage.run(
     {
       transcript: "text",
-      roster: [{ name: "Борин" }],
-      rollcallSpeakerMap: [{ label: "Speaker 0", character: "Борин", confidence: "high" }],
+      roster: [{ name: "Tobin" }],
+      rollcallSpeakerMap: [{ label: "Speaker 0", character: "Tobin", confidence: "high" }],
       rollcallQuality: "degraded",
       rollcallQualityReasons: ["low coverage"],
     },
@@ -150,8 +150,8 @@ test("§2: an 'ok' rollcall-prefix result keeps its high confidence (only degrad
   const result = await stage.run(
     {
       transcript: "text",
-      roster: [{ name: "Борин" }],
-      rollcallSpeakerMap: [{ label: "Speaker 0", character: "Борин", confidence: "high" }],
+      roster: [{ name: "Tobin" }],
+      rollcallSpeakerMap: [{ label: "Speaker 0", character: "Tobin", confidence: "high" }],
       rollcallQuality: "ok",
     },
     { llm: { async complete() { throw new Error("no LLM"); } }, resolveModel: () => undefined, logger: () => undefined, now: () => new Date() },
@@ -163,14 +163,14 @@ test("§2: a failed rollcall falling back to llm-context caps every line at medi
   const stage = makeSpeakerAttributionStage();
   const result = await stage.run(
     {
-      transcript: "[00:00] Speaker 0: идём",
-      roster: [{ name: "Борин" }],
+      transcript: "[00:00] Speaker 0: let us go",
+      roster: [{ name: "Tobin" }],
       model: "m",
       rollcallQuality: "failed",
       rollcallQualityReasons: ["voices merged"],
     },
     {
-      llm: { async complete() { return JSON.stringify({ speakers: [{ label: "Speaker 0", character: "Борин", confidence: "high" }] }); } },
+      llm: { async complete() { return JSON.stringify({ speakers: [{ label: "Speaker 0", character: "Tobin", confidence: "high" }] }); } },
       resolveModel: () => undefined,
       logger: () => undefined,
       now: () => new Date(),
@@ -183,9 +183,9 @@ test("§2: a failed rollcall falling back to llm-context caps every line at medi
 test("a normal llm-context run (no rollcall attempted at all) is left uncapped — the §2 cap only applies when a rollcall actually failed/degraded", async () => {
   const stage = makeSpeakerAttributionStage();
   const result = await stage.run(
-    { transcript: "[00:00] Speaker 0: идём", roster: [{ name: "Борин" }], model: "m" },
+    { transcript: "[00:00] Speaker 0: let us go", roster: [{ name: "Tobin" }], model: "m" },
     {
-      llm: { async complete() { return JSON.stringify({ speakers: [{ label: "Speaker 0", character: "Борин", confidence: "high" }] }); } },
+      llm: { async complete() { return JSON.stringify({ speakers: [{ label: "Speaker 0", character: "Tobin", confidence: "high" }] }); } },
       resolveModel: () => undefined,
       logger: () => undefined,
       now: () => new Date(),

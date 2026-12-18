@@ -84,7 +84,7 @@ export interface VerificationSlotTiming {
 
 /**
  * Concatenates all rollcall samples with silence gaps for post-rollcall STT
- * verification (§5а), calculating the time range of each slot so validateRollcall()
+ * verification (card §5a), calculating the time range of each slot so validateRollcall()
  * can associate STT segments with specific character slots.
  */
 export async function mixRollcallSamplesForVerification(

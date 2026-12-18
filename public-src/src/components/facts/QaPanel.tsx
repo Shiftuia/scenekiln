@@ -68,7 +68,7 @@ export function QaPanel({ campaignId, graph, paidCallsEnabled }: QaPanelProps) {
         <Textarea
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
-          placeholder="e.g. who did Lyra fight at the battle of Silver Orchard?"
+          placeholder="e.g. who did Mira fight at the battle of Silver Orchard?"
           rows={1}
           className="flex-1 resize-none"
           onKeyDown={(e) => {

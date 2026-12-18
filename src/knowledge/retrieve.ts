@@ -29,6 +29,10 @@ export interface RetrieveOptions {
   embedder?: EmbeddingProvider;
 }
 
+// Intentional Cyrillic: the app supports Russian-language sessions, so questions
+// like "what happened on 10 сентября" or "в прошлой сессии" must resolve to a
+// session. These are Russian month stems (matched as prefixes, which covers the
+// genitive/prepositional forms) and Russian relative-session cues.
 const RUSSIAN_MONTHS: Record<string, number> = {
   январ: 1,
   феврал: 2,

@@ -84,7 +84,7 @@ async function setupK4Fixture(fundUsd = 1.0) {
   const ownerId = String(accountId);
 
   const campaignMgr = new CampaignManager(pool, dir);
-  const created = await campaignMgr.createCampaign("Хроники Забытых Королевств", undefined, ownerId);
+  const created = await campaignMgr.createCampaign("The Lantern Road", undefined, ownerId);
   const campaignId = created.id;
 
   const billing = new BillingLedger(pool);
@@ -125,7 +125,7 @@ async function createSessionWithData(
 
   const noteRes = await pool.query<{ id: string }>(
     `INSERT INTO session_notes (campaign_id, session_id, model, prompt_version, status, cost_micros)
-     VALUES ($1, $2, 'test-model', 'k2-v1', 'done', 1000)
+     VALUES ($1, $2, 'test-model', 'k2-v2', 'done', 1000)
      RETURNING id`,
     [campaignId, sessionId],
   );
@@ -198,15 +198,15 @@ test("K4: indexing session with and without embeddings", async () => {
       f.dir,
       f.campaignId,
       "2026-09-10_sess1",
-      "Сессия 10.09",
+      "Session 10.09",
       [
-        { kind: "entity", key: "эш", text: "Эш: следопыт полуэльф", unsupported: false },
-        { kind: "thread", key: "культисты", text: "Нить: найти культистов в караване", unsupported: false },
-        { kind: "entity", key: "фантом", text: "Фантом: галлюцинация", unsupported: true },
+        { kind: "entity", key: "mira-thornfield", text: "Mira Thornfield: half-elf tracker", unsupported: false },
+        { kind: "thread", key: "cultists", text: "Thread: find the cultists in the caravan", unsupported: false },
+        { kind: "entity", key: "phantom", text: "Phantom: hallucination", unsupported: true },
       ],
       [
-        { speaker: "1", text: "Мы отправляемся в путь на рассвете." },
-        { speaker: "2", text: "Караван уже готов к отправлению." },
+        { speaker: "1", text: "We set out at dawn." },
+        { speaker: "2", text: "The caravan is ready to depart." },
       ],
     );
 
@@ -286,7 +286,7 @@ test("K4: plain postgres (postgres:16) - migration succeeds and FTS fallback wor
       );
       const ownerId = accountRes.rows[0].id;
       const campRes = await plainPool.query<{ id: string }>(
-        "INSERT INTO campaigns (name, owner_account_id) VALUES ('Тестовая кампания', $1) RETURNING id",
+        "INSERT INTO campaigns (name, owner_account_id) VALUES ('Test campaign', $1) RETURNING id",
         [ownerId],
       );
       const campaignId = campRes.rows[0].id;
@@ -296,12 +296,12 @@ test("K4: plain postgres (postgres:16) - migration succeeds and FTS fallback wor
         dir,
         campaignId,
         "2026-09-10_sess1",
-        "Сессия 10.09",
+        "Session 10.09",
         [
-          { kind: "entity", key: "черный-дракон", text: "Черный дракон напал на город Тихолесье", unsupported: false },
-          { kind: "thread", key: "культисты", text: "Нить: найти культистов в караване", unsupported: false },
+          { kind: "entity", key: "black-dragon", text: "The black dragon attacked the town of Greywater", unsupported: false },
+          { kind: "thread", key: "cultists", text: "Thread: find the cultists in the caravan", unsupported: false },
         ],
-        [{ speaker: "1", text: "Дракон летал над башней." }],
+        [{ speaker: "1", text: "The dragon circled over the tower." }],
       );
 
       // 4. Index session
@@ -310,9 +310,9 @@ test("K4: plain postgres (postgres:16) - migration succeeds and FTS fallback wor
       assert.equal(indexRes.recordsCount, 2);
 
       // 5. Retrieve via FTS fallback
-      const searchRes = await retrieveKnowledge(plainPool, campaignId, "дракон");
+      const searchRes = await retrieveKnowledge(plainPool, campaignId, "dragon");
       assert.ok(searchRes.records.length > 0);
-      assert.ok(searchRes.records[0].text.includes("Черный дракон"));
+      assert.ok(searchRes.records[0].text.includes("black dragon"));
     } finally {
       await plainPool.end();
     }
@@ -322,6 +322,8 @@ test("K4: plain postgres (postgres:16) - migration succeeds and FTS fallback wor
   }
 });
 
+// Intentional Cyrillic: proves the Russian month names and the Russian "last session"
+// cue resolve to a session (Russian-language sessions are supported).
 test("K4: session filter by date (explicit sessionId, DD.MM, Russian month, English month, last session, прошлой сессии)", async () => {
   const f = await setupK4Fixture();
   try {
@@ -329,24 +331,24 @@ test("K4: session filter by date (explicit sessionId, DD.MM, Russian month, Engl
     const s2Date = new Date("2026-09-25T18:00:00Z");
     const s3Date = new Date("2026-10-01T18:00:00Z");
 
-    const s1 = await createSessionWithData(f.pool, f.dir, f.campaignId, "2026-09-10_s1", "Сессия 10.09", [
-      { kind: "entity", key: "гриннест", text: "Гриннест в огне", unsupported: false },
+    const s1 = await createSessionWithData(f.pool, f.dir, f.campaignId, "2026-09-10_s1", "Session 10.09", [
+      { kind: "entity", key: "greywater", text: "Greywater is on fire", unsupported: false },
     ], [], s1Date);
 
-    const s2 = await createSessionWithData(f.pool, f.dir, f.campaignId, "2026-09-25_s2", "Сессия 25.09", [
-      { kind: "entity", key: "эльтарель", text: "Прибытие в Эльтарель", unsupported: false },
+    const s2 = await createSessionWithData(f.pool, f.dir, f.campaignId, "2026-09-25_s2", "Session 25.09", [
+      { kind: "entity", key: "sunken-mill", text: "Arrival at the Sunken Mill", unsupported: false },
     ], [], s2Date);
 
-    const s3 = await createSessionWithData(f.pool, f.dir, f.campaignId, "2026-10-01_s3", "Сессия 01.10", [
-      { kind: "entity", key: "врата-балдура", text: "Врата Балдура", unsupported: false },
+    const s3 = await createSessionWithData(f.pool, f.dir, f.campaignId, "2026-10-01_s3", "Session 01.10", [
+      { kind: "entity", key: "lantern-guild-hall", text: "The Lantern Guild hall", unsupported: false },
     ], [], s3Date);
 
     // 1. Explicit sessionId
-    assert.equal(await extractSessionFilter(f.pool, f.campaignId, "Где мы?", s1.sessionId), s1.sessionId);
-    assert.equal(await extractSessionFilter(f.pool, f.campaignId, "Где мы?", "2026-09-25_s2"), s2.sessionId);
+    assert.equal(await extractSessionFilter(f.pool, f.campaignId, "Where are we?", s1.sessionId), s1.sessionId);
+    assert.equal(await extractSessionFilter(f.pool, f.campaignId, "Where are we?", "2026-09-25_s2"), s2.sessionId);
 
     // 2. Date DD.MM: "10.09"
-    assert.equal(await extractSessionFilter(f.pool, f.campaignId, "Что произошло 10.09 в городе?"), s1.sessionId);
+    assert.equal(await extractSessionFilter(f.pool, f.campaignId, "What happened on 10.09 in town?"), s1.sessionId);
 
     // 3. Russian date: "10 сентября"
     assert.equal(await extractSessionFilter(f.pool, f.campaignId, "Кто встретился нам 10 сентября?"), s1.sessionId);
@@ -377,9 +379,9 @@ test("K4: MMR dedup (7 copies of one thread -> 1 slot, near-duplicates cosine > 
         f.dir,
         f.campaignId,
         `2026-09-${String(i).padStart(2, "0")}_s${i}`,
-        `Сессия ${i}`,
+        `Session ${i}`,
         [
-          { kind: "thread", key: "культисты-в-караване", text: "Нить: найти культистов в караване", unsupported: false },
+          { kind: "thread", key: "cultists-in-caravan", text: "Thread: find the cultists in the caravan", unsupported: false },
         ],
         [],
       );
@@ -392,9 +394,9 @@ test("K4: MMR dedup (7 copies of one thread -> 1 slot, near-duplicates cosine > 
       f.dir,
       f.campaignId,
       "2026-09-08_distinct",
-      "Сессия 8",
+      "Session 8",
       [
-        { kind: "entity", key: "шелковый-купец", text: "Шелковый купец продает ткани в караване", unsupported: false },
+        { kind: "entity", key: "silk-merchant", text: "The silk merchant sells cloth in the caravan", unsupported: false },
       ],
       [],
     );
@@ -407,14 +409,14 @@ test("K4: MMR dedup (7 copies of one thread -> 1 slot, near-duplicates cosine > 
     }
 
     // Retrieve
-    const retrieved = await retrieveKnowledge(f.pool, f.campaignId, "караван культисты купец", { embedder });
+    const retrieved = await retrieveKnowledge(f.pool, f.campaignId, "caravan cultists merchant", { embedder });
 
-    // Verify key deduplication: only 1 copy of "культисты-в-караване" is in the result!
-    const cultistRecords = retrieved.records.filter((r) => r.noteKey === "культисты-в-караване");
+    // Verify key deduplication: only 1 copy of "cultists-in-caravan" is in the result!
+    const cultistRecords = retrieved.records.filter((r) => r.noteKey === "cultists-in-caravan");
     assert.equal(cultistRecords.length, 1, "7 copies of the thread must take only 1 slot");
 
     // Verify distinct record was included
-    const merchantRecords = retrieved.records.filter((r) => r.noteKey === "шелковый-купец");
+    const merchantRecords = retrieved.records.filter((r) => r.noteKey === "silk-merchant");
     assert.equal(merchantRecords.length, 1, "distinct record must be retained");
   } finally {
     await f.cleanup();
@@ -429,9 +431,9 @@ test("K4: citation validation - drops invalid citation IDs, enforces Not in the 
       f.dir,
       f.campaignId,
       "2026-09-10_sess1",
-      "Сессия 10.09",
+      "Session 10.09",
       [
-        { kind: "entity", key: "джонас", text: "Джонас: трактирщик в Тихолесье", unsupported: false },
+        { kind: "entity", key: "old-harl", text: "Old Harl: innkeeper in Greywater", unsupported: false },
       ],
       [],
     );
@@ -440,14 +442,14 @@ test("K4: citation validation - drops invalid citation IDs, enforces Not in the 
     await indexSessionKnowledge(f.pool, f.dir, f.campaignId, sessionId, { embedder });
 
     // Retrieve real chunk ID
-    const retrieved = await retrieveKnowledge(f.pool, f.campaignId, "кто такой джонас", { embedder });
+    const retrieved = await retrieveKnowledge(f.pool, f.campaignId, "who is old harl", { embedder });
     assert.ok(retrieved.records.length > 0);
     const validId = retrieved.records[0].id;
 
     // Case 1: LLM returns 1 valid citation and 1 fake citation
     const llmValidAndFake = new FakeLlmProvider(() =>
       JSON.stringify({
-        answer: "Джонас — трактирщик.",
+        answer: "Old Harl is an innkeeper.",
         citations: [
           { kind: "record", id: validId, session_id: sessionId, chunk_index: null },
           { kind: "record", id: "00000000-0000-0000-0000-000000000999", session_id: sessionId, chunk_index: null },
@@ -456,15 +458,15 @@ test("K4: citation validation - drops invalid citation IDs, enforces Not in the 
       }),
     );
 
-    const res1 = await askKnowledge(f.pool, llmValidAndFake, f.campaignId, "кто такой джонас", { embedder });
-    assert.equal(res1.answer, "Джонас — трактирщик.");
+    const res1 = await askKnowledge(f.pool, llmValidAndFake, f.campaignId, "who is old harl", { embedder });
+    assert.equal(res1.answer, "Old Harl is an innkeeper.");
     assert.equal(res1.citations.length, 1, "invalid citation must be dropped");
     assert.equal(res1.citations[0].id, validId);
 
     // Case 2: LLM returns ONLY fake/hallucinated citations
     const llmOnlyFake = new FakeLlmProvider(() =>
       JSON.stringify({
-        answer: "Джонас на самом деле дракон.",
+        answer: "Old Harl is actually a dragon.",
         citations: [
           { kind: "record", id: "00000000-0000-0000-0000-000000000888", session_id: sessionId, chunk_index: null },
         ],
@@ -472,8 +474,8 @@ test("K4: citation validation - drops invalid citation IDs, enforces Not in the 
       }),
     );
 
-    const res2 = await askKnowledge(f.pool, llmOnlyFake, f.campaignId, "кто такой джонас", { embedder });
-    assert.equal(res2.answer, "В записях этого нет", "claim with no valid citation must be rejected");
+    const res2 = await askKnowledge(f.pool, llmOnlyFake, f.campaignId, "who is old harl", { embedder });
+    assert.equal(res2.answer, "Not in the record", "claim with no valid citation must be rejected");
     assert.equal(res2.citations.length, 0);
     assert.equal(res2.confidence, "low");
   } finally {
@@ -494,7 +496,7 @@ test("K4: 'Not in the record' when retrieval is empty (English and Russian)", as
     assert.equal(resEn.citations.length, 0);
     assert.equal(resEn.confidence, "low");
 
-    // Russian question on empty campaign
+    // Russian question on empty campaign (intentional Cyrillic: localized not-in-the-record reply)
     const resRu = await askKnowledge(f.pool, dummyLlm, f.campaignId, "Кто такой черный дракон?");
     assert.equal(resRu.answer, "В записях этого нет");
     assert.equal(resRu.citations.length, 0);
@@ -513,8 +515,8 @@ test("K4: ledger settlement and gate via openPaidOperation (knowledge_qa and kno
       f.dir,
       f.campaignId,
       "2026-09-10_sess1",
-      "Сессия 10.09",
-      [{ kind: "entity", key: "эш", text: "Эш: следопыт", unsupported: false }],
+      "Session 10.09",
+      [{ kind: "entity", key: "mira-thornfield", text: "Mira Thornfield: tracker", unsupported: false }],
       [],
     );
 
@@ -536,7 +538,7 @@ test("K4: ledger settlement and gate via openPaidOperation (knowledge_qa and kno
     });
     const llm = new FakeLlmProvider(() => JSON.stringify({ answer: "test", citations: [] }));
     await assert.rejects(
-      askKnowledge(f.pool, llm, f.campaignId, "кто такой эш", {
+      askKnowledge(f.pool, llm, f.campaignId, "who is mira thornfield", {
         embedder,
         spendGate: f.spendGate,
       }),
@@ -559,22 +561,22 @@ test("K4: ledger settlement and gate via openPaidOperation (knowledge_qa and kno
     });
     assert.equal(indexRes.hasEmbeddings, true);
 
-    const retrieved = await retrieveKnowledge(f.pool, f.campaignId, "кто такой эш", { embedder });
+    const retrieved = await retrieveKnowledge(f.pool, f.campaignId, "who is mira thornfield", { embedder });
     const validId = retrieved.records[0].id;
 
     // 4. Q&A with sufficient funds -> succeeds and records cost
     const fundedLlm = new FakeLlmProvider(() =>
       JSON.stringify({
-        answer: "Эш — следопыт.",
+        answer: "Mira Thornfield is a tracker.",
         citations: [{ kind: "record", id: validId, session_id: sessionId, chunk_index: null }],
         confidence: "high",
       }),
     );
-    const qaRes = await askKnowledge(f.pool, fundedLlm, f.campaignId, "кто такой эш", {
+    const qaRes = await askKnowledge(f.pool, fundedLlm, f.campaignId, "who is mira thornfield", {
       embedder,
       spendGate: f.spendGate,
     });
-    assert.equal(qaRes.answer, "Эш — следопыт.");
+    assert.equal(qaRes.answer, "Mira Thornfield is a tracker.");
     assert.equal(qaRes.citations.length, 1);
 
     // Check generation_costs table
@@ -615,7 +617,7 @@ test("K4: HTTP Q&A endpoint - POST /api/campaigns/:id/knowledge/ask (role player
       recap: {} as any,
       rollcall: {} as any,
       askKnowledge: async () => ({
-        answer: "Эш — следопыт.",
+        answer: "Mira Thornfield is a tracker.",
         citations: [{ kind: "record", id: "00000000-0000-0000-0000-000000000001", session_id: 1, chunk_index: null }],
         confidence: "high",
       }),
@@ -633,7 +635,7 @@ test("K4: HTTP Q&A endpoint - POST /api/campaigns/:id/knowledge/ask (role player
           "Content-Type": "application/json",
           "x-forwarded-user": f.ownerId,
         },
-        body: JSON.stringify({ question: "Кто такой Эш?" }),
+        body: JSON.stringify({ question: "Who is Mira Thornfield?" }),
       });
       assert.equal(resOff.status, 409);
       assert.deepEqual(await resOff.json(), { error: "knowledge_v2_disabled" });
@@ -646,11 +648,11 @@ test("K4: HTTP Q&A endpoint - POST /api/campaigns/:id/knowledge/ask (role player
           "Content-Type": "application/json",
           "x-forwarded-user": f.ownerId,
         },
-        body: JSON.stringify({ question: "Кто такой Эш?" }),
+        body: JSON.stringify({ question: "Who is Mira Thornfield?" }),
       });
       assert.equal(resOn.status, 200);
       const json = await resOn.json() as any;
-      assert.equal(json.answer, "Эш — следопыт.");
+      assert.equal(json.answer, "Mira Thornfield is a tracker.");
       assert.equal(json.confidence, "high");
     } finally {
       listener.close();
@@ -668,15 +670,15 @@ test("K5 Extra: /knowledge/ask with fake embedder (cost > 0) records embedding c
       f.dir,
       f.campaignId,
       "session-1",
-      "Сессия 1",
-      [{ kind: "entity", key: "эш", text: "Эш — следопыт и проводник каравана." }],
-      [{ speaker: "1", text: "Меня зовут Эш, я следопыт." }],
+      "Session 1",
+      [{ kind: "entity", key: "mira-thornfield", text: "Mira Thornfield is a tracker and caravan guide." }],
+      [{ speaker: "1", text: "My name is Mira Thornfield, I am a tracker." }],
     );
 
     const embedder = new FakeEmbeddingProvider();
     await indexSessionKnowledge(f.pool, f.dir, f.campaignId, sessionId, { embedder });
 
-    const retrieved = await retrieveKnowledge(f.pool, f.campaignId, "кто такой эш", { embedder });
+    const retrieved = await retrieveKnowledge(f.pool, f.campaignId, "who is mira thornfield", { embedder });
     const validId = retrieved.records[0].id;
 
     class CostlyFakeEmbeddingProvider implements EmbeddingProvider {
@@ -694,7 +696,7 @@ test("K5 Extra: /knowledge/ask with fake embedder (cost > 0) records embedding c
     const qaEmbedder = new CostlyFakeEmbeddingProvider();
     const qaLlm = new FakeLlmProvider(() =>
       JSON.stringify({
-        answer: "Эш — следопыт.",
+        answer: "Mira Thornfield is a tracker.",
         citations: [{ kind: "record", id: validId, session_id: sessionId, chunk_index: null }],
         confidence: "high",
       }),
@@ -740,11 +742,11 @@ test("K5 Extra: /knowledge/ask with fake embedder (cost > 0) records embedding c
           "Content-Type": "application/json",
           "x-forwarded-user": f.ownerId,
         },
-        body: JSON.stringify({ question: "Кто такой Эш?" }),
+        body: JSON.stringify({ question: "Who is Mira Thornfield?" }),
       });
       assert.equal(res.status, 200);
       const json = await res.json() as any;
-      assert.equal(json.answer, "Эш — следопыт.");
+      assert.equal(json.answer, "Mira Thornfield is a tracker.");
 
       // Check generation_costs contains knowledge_embed from Q&A
       const costs = await f.pool.query<{ call_type: string; provider_cost_usd: number; provider_cost_micros: number }>(
@@ -774,11 +776,11 @@ test("K5 Extra: /knowledge/ask with fake embedder (cost > 0) records embedding c
 
 test("K7b: QA prompt instructs abstention on contradictory/ambiguous records instead of confidently picking one answer", () => {
   assert.ok(
-    QA_SYSTEM_PROMPT.includes("противоречат друг другу"),
+    QA_SYSTEM_PROMPT.includes("contradicts itself"),
     "prompt must instruct the model to flag contradictions rather than silently pick a side",
   );
   assert.ok(
-    QA_SYSTEM_PROMPT.includes('confidence = "low" или "medium", а не "high"'),
+    QA_SYSTEM_PROMPT.includes('confidence = "low" or "medium", not "high"'),
     "prompt must require lower confidence for contradictory/ambiguous answers",
   );
 });
@@ -793,10 +795,10 @@ test("K7b: fake LLM following the contradiction rule reports ambiguity instead o
       f.dir,
       f.campaignId,
       "2026-09-25_sess1",
-      "Сессия 25.09",
+      "Session 25.09",
       [
-        { kind: "entity", key: "дроу-а", text: "Дроу-лучница в сапогах атаковала партию." },
-        { kind: "entity", key: "дроу-б", text: "Другая дроу, одета победнее, без сапог — мастер путает, кто есть кто." },
+        { kind: "entity", key: "scout-a", text: "A hooded scout in boots attacked the party." },
+        { kind: "entity", key: "scout-b", text: "Another hooded scout, dressed more poorly and barefoot - the GM mixes up who is who." },
       ],
       [],
     );
@@ -811,23 +813,23 @@ test("K7b: fake LLM following the contradiction rule reports ambiguity instead o
     }
 
     // A conforming LLM, given contradictory records, abstains per rule 5 rather
-    // than confidently naming one drow — this is the behavior K7's Q5/Q15/Q28
+    // than confidently naming one scout — this is the behavior K7's Q5/Q15/Q28
     // hallucinations were missing.
     const abstainingLlm = new FakeLlmProvider((req) => {
       const userText = typeof req.user === "string" ? req.user : JSON.stringify(req.user);
       const retrievedIds = [...userText.matchAll(/\[ID: ([^\]]+)\]/g)].map((m) => m[1]);
       return JSON.stringify({
-        answer: "Запись противоречива: упомянуты минимум две разных дроу, но однозначно свести их в одну личность/число нельзя.",
+        answer: "The record is contradictory: at least two different scouts are mentioned, but they cannot be unambiguously reduced to one identity/number.",
         citations: retrievedIds.map((id) => ({ kind: "record", id, session_id: 1, chunk_index: null })),
         confidence: "low",
       });
     });
 
-    const res = await askKnowledge(f.pool, abstainingLlm, f.campaignId, "сколько дроу было на самом деле", {
+    const res = await askKnowledge(f.pool, abstainingLlm, f.campaignId, "how many hooded scouts were there really", {
       embedder,
     });
     assert.equal(res.confidence, "low");
-    assert.ok(/противоречив/i.test(res.answer), "answer must flag the contradiction rather than assert one side");
+    assert.ok(/contradictory/i.test(res.answer), "answer must flag the contradiction rather than assert one side");
   } finally {
     await f.cleanup();
   }

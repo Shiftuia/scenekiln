@@ -19,8 +19,8 @@ function node(overrides: Partial<FactNode> = {}): FactNode {
   return {
     id: randomUUID(),
     type: "character",
-    name: "Борин",
-    aliases: ["он"],
+    name: "Mira",
+    aliases: ["he"],
     description: "A warrior",
     firstSeenSessionId: "s1",
     updatedAt: new Date().toISOString(),
@@ -34,7 +34,7 @@ function edge(fromId: string, toId: string, overrides: Partial<FactEdge> = {}): 
     type: "owns",
     fromId,
     toId,
-    description: "Борин owns a sword",
+    description: "Mira owns a sword",
     sessionId: "s1",
     createdAt: new Date().toISOString(),
     ...overrides,
@@ -104,33 +104,33 @@ test("a superseding edge is appended, never overwriting the original edge in pla
     const n2 = node({ name: "Sword" });
     const original = edge(n1.id, n2.id);
     await manager.merge(campaignId, [n1, n2], [original]);
-    const superseding = edge(n1.id, n2.id, { description: "Борин lost the sword", supersedes: original.id, sessionId: "s2" });
+    const superseding = edge(n1.id, n2.id, { description: "Mira lost the sword", supersedes: original.id, sessionId: "s2" });
     const graph = await manager.merge(campaignId, [], [superseding]);
 
     assert.equal(graph.edges.length, 2);
     const originalRow = graph.edges.find((e) => e.id === original.id);
     assert.ok(originalRow, "original edge must still be present, not overwritten");
-    assert.equal(originalRow?.description, "Борин owns a sword");
+    assert.equal(originalRow?.description, "Mira owns a sword");
     assert.equal(graph.edges.find((e) => e.id === superseding.id)?.supersedes, original.id);
   });
 });
 
 test("merge collapses a repeat of the same (from, to, type) edge across separate merge calls into one row, merging descriptions instead of duplicating", async () => {
   await withCampaign(async (manager, campaignId) => {
-    const n1 = node({ name: "Борин" });
-    const n2 = node({ name: "Порт Облачной Гавани", type: "place" });
-    const first = edge(n1.id, n2.id, { type: "present_at", description: "Борин был в порту", sessionId: "s1" });
+    const n1 = node({ name: "Mira" });
+    const n2 = node({ name: "Greywater Harbor", type: "place" });
+    const first = edge(n1.id, n2.id, { type: "present_at", description: "Mira was in the harbor", sessionId: "s1" });
     await manager.merge(campaignId, [n1, n2], [first]);
 
     // A later reduce batch (different chunk, different reduce call) proposes the same fact again.
-    const repeat = edge(n1.id, n2.id, { type: "present_at", description: "Борин снова в порту с отрядом", sessionId: "s1" });
+    const repeat = edge(n1.id, n2.id, { type: "present_at", description: "Mira was back in the harbor with the party", sessionId: "s1" });
     const graph = await manager.merge(campaignId, [], [repeat]);
 
     const presentAtEdges = graph.edges.filter((e) => e.type === "present_at" && e.fromId === n1.id && e.toId === n2.id);
     assert.equal(presentAtEdges.length, 1, "must collapse to one live edge, not two");
     assert.equal(presentAtEdges[0].id, first.id, "the earliest row survives");
-    assert.match(presentAtEdges[0].description, /Борин был в порту/);
-    assert.match(presentAtEdges[0].description, /Борин снова в порту с отрядом/);
+    assert.match(presentAtEdges[0].description, /Mira was in the harbor/);
+    assert.match(presentAtEdges[0].description, /Mira was back in the harbor with the party/);
   });
 });
 
@@ -141,8 +141,8 @@ test("merge does not dedupe a 'past' edge or a superseding edge against a live '
     const now1 = edge(n1.id, n2.id, { sessionId: "s1" });
     await manager.merge(campaignId, [n1, n2], [now1]);
 
-    const past = edge(n1.id, n2.id, { description: "Борин once owned a sword", when: "past", sessionId: "s2" });
-    const superseding = edge(n1.id, n2.id, { description: "Борин lost the sword", supersedes: now1.id, sessionId: "s2" });
+    const past = edge(n1.id, n2.id, { description: "Mira once owned a sword", when: "past", sessionId: "s2" });
+    const superseding = edge(n1.id, n2.id, { description: "Mira lost the sword", supersedes: now1.id, sessionId: "s2" });
     const graph = await manager.merge(campaignId, [], [past, superseding]);
 
     const ownsEdges = graph.edges.filter((e) => e.type === "owns" && e.fromId === n1.id && e.toId === n2.id);
@@ -162,7 +162,7 @@ test("concurrent merges for the same campaign don't clobber each other", async (
 
 test("createNode adds a human_added node with version 1, visible in load()", async () => {
   await withCampaign(async (manager, campaignId) => {
-    const created = await manager.createNode(campaignId, { name: "Гвен", type: "character", description: "a bard" });
+    const created = await manager.createNode(campaignId, { name: "Tobin", type: "character", description: "a bard" });
     assert.equal(created.origin, "human_added");
     assert.equal(created.version, 1);
     const graph = await manager.load(campaignId);
@@ -173,7 +173,7 @@ test("createNode adds a human_added node with version 1, visible in load()", asy
 
 test("updateNode corrects the same row in place (name/description/type), bumping version and origin", async () => {
   await withCampaign(async (manager, campaignId) => {
-    const created = await manager.createNode(campaignId, { name: "Гвен", type: "character", description: "a bard" });
+    const created = await manager.createNode(campaignId, { name: "Tobin", type: "character", description: "a bard" });
     const updated = await manager.updateNode(campaignId, created.id, { description: "a bard and a rogue" });
     assert.equal(updated.id, created.id, "same row, not a new one");
     assert.equal(updated.description, "a bard and a rogue");
@@ -187,7 +187,7 @@ test("updateNode corrects the same row in place (name/description/type), bumping
 
 test("updateNode rejects a stale expectedVersion with GraphConflictError instead of silently overwriting", async () => {
   await withCampaign(async (manager, campaignId) => {
-    const created = await manager.createNode(campaignId, { name: "Гвен", type: "character", description: "a bard" });
+    const created = await manager.createNode(campaignId, { name: "Tobin", type: "character", description: "a bard" });
     await manager.updateNode(campaignId, created.id, { description: "changed by someone else" });
     await assert.rejects(
       () => manager.updateNode(campaignId, created.id, { description: "my stale edit" }, created.version),
@@ -279,12 +279,12 @@ test("fact change journal records model/session provenance, manual edits honestl
 
 test("role, faction/quest node types, and edge when/certainty round-trip through merge and load", async () => {
   await withCampaign(async (manager, campaignId) => {
-    const pc = node({ name: "Борин", role: "pc" });
-    const npc = node({ name: "Гвен", role: "npc" });
+    const pc = node({ name: "Mira", role: "pc" });
+    const npc = node({ name: "Old Harl", role: "npc" });
     const faction = node({ name: "The Ashen Order", type: "faction", role: undefined });
     const quest = node({ name: "Reclaim the Vault", type: "quest", role: undefined });
     const recountedEdge = edge(npc.id, pc.id, { type: "attacked", when: "past", certainty: "stated", description: "Rowan's earlier attack" });
-    const suspectedEdge = edge(pc.id, faction.id, { type: "suspects", when: "now", certainty: "suspected", description: "Борин suspects the Order hired the attacker" });
+    const suspectedEdge = edge(pc.id, faction.id, { type: "suspects", when: "now", certainty: "suspected", description: "Mira suspects the Order hired the attacker" });
 
     await manager.merge(campaignId, [pc, npc, faction, quest], [recountedEdge, suspectedEdge]);
     const graph = await manager.load(campaignId);
@@ -306,7 +306,7 @@ test("migration 0030 backfills role on pre-existing character nodes (created bef
     // Simulate a pre-0025 node: inserted directly, role left NULL, as any
     // character node extracted before af74aa8 would read today.
     const rosterMatch = node({ name: "Звёздный", role: undefined }); // ё in the node, е in the roster below
-    const stranger = node({ name: "Речной Певец", role: undefined });
+    const stranger = node({ name: "Old Harl", role: undefined });
     await manager.merge(campaignId, [rosterMatch, stranger], []);
     await pool.query(`UPDATE fact_nodes SET role = NULL WHERE campaign_id = $1`, [campaignId]);
     await pool.query(`INSERT INTO characters (campaign_id, data) VALUES ($1, $2)`, [campaignId, JSON.stringify({ name: "Звездный" })]);
@@ -343,7 +343,7 @@ async function softDeleteSession(pool: Awaited<ReturnType<typeof testPool>>, cam
 
 test("load() hides a trashed session's own contribution but keeps what another session built on top of it", async () => {
   await withCampaign(async (manager, campaignId, pool) => {
-    const soleOwner = node({ name: "Борин", firstSeenSessionId: "s1" });
+    const soleOwner = node({ name: "Mira", firstSeenSessionId: "s1" });
     const item = node({ name: "Sword", firstSeenSessionId: "s1" });
     await manager.merge(campaignId, [soleOwner, item], [edge(soleOwner.id, item.id, { sessionId: "s1" })]);
     // s2 adds an edge onto s1's node — that node must survive s1's trashing.
@@ -363,7 +363,7 @@ test("load() hides a node no other live session touched, restores an edit s1 mad
   await withCampaign(async (manager, campaignId, pool) => {
     const orphan = node({ name: "Lone NPC", firstSeenSessionId: "s1" });
     await manager.merge(campaignId, [orphan], []);
-    const other = node({ name: "Гвен", firstSeenSessionId: "s0" });
+    const other = node({ name: "Tobin", firstSeenSessionId: "s0" });
     await manager.merge(campaignId, [other], []);
     await manager.updateNode(campaignId, other.id, { description: "edited during s1" }, undefined, "s1");
 
@@ -397,7 +397,7 @@ test("previewSessionRemoval reports counts without mutating anything", async () 
 test("purgeSessionContributions permanently removes a trashed session's exclusive facts and reverts its edits, recording a restored event", async () => {
   await withCampaign(async (manager, campaignId, pool) => {
     const orphan = node({ name: "Lone NPC", firstSeenSessionId: "s1" });
-    const other = node({ name: "Гвен", firstSeenSessionId: "s0" });
+    const other = node({ name: "Tobin", firstSeenSessionId: "s0" });
     await manager.merge(campaignId, [orphan, other], []);
     await manager.updateNode(campaignId, other.id, { description: "edited during s1" }, undefined, "s1");
 
@@ -422,8 +422,8 @@ test("purgeSessionContributions permanently removes a trashed session's exclusiv
 
 test("purgeSessionContributions reverts an edge that a later session's merge appended its description onto, keeping the edge's type (not NULL) — regression for the bug where the dedup-merge path's before snapshot dropped type", async () => {
   await withCampaign(async (manager, campaignId, _pool) => {
-    const a = node({ name: "Борин", firstSeenSessionId: "s0" });
-    const b = node({ name: "Меч", firstSeenSessionId: "s0" });
+    const a = node({ name: "Mira", firstSeenSessionId: "s0" });
+    const b = node({ name: "Sword", firstSeenSessionId: "s0" });
     await manager.merge(campaignId, [a, b], []);
     const e = edge(a.id, b.id, { type: "owns", description: "original", sessionId: "s0" });
     await manager.merge(campaignId, [], [e]);

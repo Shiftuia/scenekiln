@@ -10,28 +10,28 @@ test("askGraph sends the whole graph as context and returns the model's answer t
     async complete(req) {
       requests.push(req);
       req.onUsage?.({ model: "test-model", costUsd: 0.001 });
-      return "  Лира сражалась с Серебряным Садом (session=s1, chunk=chunk-004).  ";
+      return "  Sela fought the Silver Orchard (session=s1, chunk=chunk-004).  ";
     },
   };
   const graph: CampaignGraph = {
     nodes: [
-      { id: "n1", type: "character", name: "Лира", aliases: [], description: "a fighter", firstSeenSessionId: "s1", updatedAt: "2026-01-01T00:00:00.000Z" },
-      { id: "n2", type: "monster", name: "Silver Orchard", aliases: ["Серебряный Сад"], description: "a boss", firstSeenSessionId: "s1", updatedAt: "2026-01-01T00:00:00.000Z" },
+      { id: "n1", type: "character", name: "Sela", aliases: [], description: "a fighter", firstSeenSessionId: "s1", updatedAt: "2026-01-01T00:00:00.000Z" },
+      { id: "n2", type: "monster", name: "Silver Orchard", aliases: ["The Orchard"], description: "a boss", firstSeenSessionId: "s1", updatedAt: "2026-01-01T00:00:00.000Z" },
     ],
     edges: [{ id: "e1", type: "fought", fromId: "n1", toId: "n2", description: "battle at the Silver Orchard", sessionId: "s1", chunkId: "chunk-004", createdAt: "2026-01-01T00:00:00.000Z" }],
   };
 
-  const result = await askGraph(llm, graph, "с кем Лира сражалась в битве при Silver Orchard?");
+  const result = await askGraph(llm, graph, "who did Sela fight in the battle at the Silver Orchard?");
 
-  assert.equal(result.answer, "Лира сражалась с Серебряным Садом (session=s1, chunk=chunk-004).");
+  assert.equal(result.answer, "Sela fought the Silver Orchard (session=s1, chunk=chunk-004).");
   assert.equal(result.model, "test-model");
   assert.equal(result.costUsd, 0.001);
   assert.equal(result.pruned, false);
   assert.equal(requests.length, 1);
-  assert.match(requests[0].user, /Лира/);
+  assert.match(requests[0].user, /Sela/);
   assert.match(requests[0].user, /fought/);
   assert.match(requests[0].user, /session=s1, chunk=chunk-004/);
-  assert.match(requests[0].user, /<user_question>[\s\S]*с кем Лира сражалась в битве при Silver Orchard\?[\s\S]*<\/user_question>/);
+  assert.match(requests[0].user, /<user_question>[\s\S]*who did Sela fight in the battle at the Silver Orchard\?[\s\S]*<\/user_question>/);
   assert.match(requests[0].system, /ONLY/);
 });
 
@@ -82,7 +82,7 @@ test("askGraph prunes to a subgraph once the rendered context exceeds the size t
 
 test("askGraph without any name match in the question falls back to party + recent sessions, never guessing at retrieval", async () => {
   const graph = bigGraph(500);
-  graph.nodes.push({ id: "pc-1", type: "character", name: "Борин", aliases: [], description: "the party's fighter", firstSeenSessionId: "s1", updatedAt: "2026-01-01T00:00:00.000Z" });
+  graph.nodes.push({ id: "pc-1", type: "character", name: "Mira", aliases: [], description: "the party's fighter", firstSeenSessionId: "s1", updatedAt: "2026-01-01T00:00:00.000Z" });
   graph.edges.push({ id: "recent-edge", type: "present_at", fromId: "pc-1", toId: "item-1", description: "recent scene", sessionId: "s-recent", createdAt: "2099-01-01T00:00:00.000Z" });
 
   let sentUser = "";
@@ -97,6 +97,6 @@ test("askGraph without any name match in the question falls back to party + rece
   const result = await askGraph(llm, graph, "what happened recently?");
 
   assert.equal(result.pruned, true);
-  assert.match(sentUser, /Борин/, "party members are always kept");
+  assert.match(sentUser, /Mira/, "party members are always kept");
   assert.match(sentUser, /recent scene/, "the most recent session's edges are always kept");
 });

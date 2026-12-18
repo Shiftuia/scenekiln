@@ -16,6 +16,7 @@ export function normLine(s: string): string {
   return s
     .normalize("NFKC")
     .toLowerCase()
+    // Intentional Cyrillic: Russian transcripts spell "е" and "ё" interchangeably, so fold ё to е.
     .replace(/ё/g, "е")
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();

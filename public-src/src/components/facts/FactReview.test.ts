@@ -35,16 +35,16 @@ test("fact review displays the cited quote from the chunk list", async (t) => {
   const originalFetch = globalThis.fetch;
   t.after(() => { cleanup(); globalThis.fetch = originalFetch; });
   globalThis.fetch = async () => Response.json({ ok: true, chunks: [{
-    id: "chunk-001", evidence: [{ who: ["Борин"], target: "Искра", evidence: { quote: "Передаю кольцо Искре", timecode: "00:01" } }],
+    id: "chunk-001", evidence: [{ who: ["Mira"], target: "Tobin", evidence: { quote: "I hand the ring to Tobin", timecode: "00:01" } }],
   }] });
   const graph: CampaignGraph = {
     nodes: [
-      { id: "a", name: "Борин", type: "character", aliases: [], description: "", firstSeenSessionId: "s1", updatedAt: "", confidence: "high" },
-      { id: "b", name: "Искра", type: "character", aliases: [], description: "", firstSeenSessionId: "s1", updatedAt: "", confidence: "high" },
+      { id: "a", name: "Mira", type: "character", aliases: [], description: "", firstSeenSessionId: "s1", updatedAt: "", confidence: "high" },
+      { id: "b", name: "Tobin", type: "character", aliases: [], description: "", firstSeenSessionId: "s1", updatedAt: "", confidence: "high" },
     ],
     edges: [{ id: "e", fromId: "a", toId: "b", type: "gave", description: "", sessionId: "s1", chunkId: "chunk-001", createdAt: "", certainty: "low", reviewStatus: "unreviewed" }],
   };
   render(React.createElement(FactReview, { campaignId: "c1", sessionId: "s1", graph, onChanged: async () => {} }));
-  await waitFor(() => assert.ok(screen.getByText("«Передаю кольцо Искре» — chunk-001 · 00:01")));
+  await waitFor(() => assert.ok(screen.getByText("«I hand the ring to Tobin» — chunk-001 · 00:01")));
   assert.equal(screen.queryByText(/quote unavailable/), null);
 });

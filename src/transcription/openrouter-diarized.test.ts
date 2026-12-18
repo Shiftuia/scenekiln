@@ -20,13 +20,13 @@ function fakeClient(response: unknown) {
 }
 
 const DIARIZED_RESPONSE = {
-  text: "Мы идём по лесу. Лира превращается в кошку.",
-  language: "ru",
+  text: "We walk through the forest. Sela turns into a cat.",
+  language: "en",
   duration: 39.8,
   segments: [
-    { id: 0, start: 2.0, end: 25.2, text: " Мы идём по лесу.", speaker: 0 },
-    { id: 1, start: 25.4, end: 25.7, text: "Лира", speaker: 1 },
-    { id: 2, start: 27.1, end: 37.5, text: "превращается в кошку.", speaker: 1 },
+    { id: 0, start: 2.0, end: 25.2, text: " We walk through the forest.", speaker: 0 },
+    { id: 1, start: 25.4, end: 25.7, text: "Sela", speaker: 1 },
+    { id: 2, start: 27.1, end: 37.5, text: "turns into a cat.", speaker: 1 },
   ],
   usage: { seconds: 40, cost: 0.0011 },
 };
@@ -60,11 +60,11 @@ test("diarized provider sends mai-transcribe-2 body with azure diarization enabl
 
     assert.equal(
       result.text,
-      "[00:02] Speaker 0: Мы идём по лесу.\n[00:25] Speaker 1: Лира превращается в кошку.",
+      "[00:02] Speaker 0: We walk through the forest.\n[00:25] Speaker 1: Sela turns into a cat.",
     );
     assert.equal(result.segments?.length, 3);
     assert.equal(result.segments?.[0].speaker, 0);
-    assert.equal(result.segments?.[0].text, "Мы идём по лесу.");
+    assert.equal(result.segments?.[0].text, "We walk through the forest.");
   });
 });
 

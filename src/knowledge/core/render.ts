@@ -11,8 +11,8 @@ export function estimateTokens(text: string): number {
 }
 
 function renderEntityLine(e: CoreEntity): string {
-  const aliasStr = e.aliases && e.aliases.length > 0 ? ` (алиасы: ${e.aliases.join(", ")})` : "";
-  const statusStr = e.current_status ? ` [Статус: ${e.current_status}]` : "";
+  const aliasStr = e.aliases && e.aliases.length > 0 ? ` (aliases: ${e.aliases.join(", ")})` : "";
+  const statusStr = e.current_status ? ` [Status: ${e.current_status}]` : "";
   const summaryStr = e.summary ? `: ${e.summary}` : "";
   return `- [${e.kind}] **${e.canonical_name}**${aliasStr}${summaryStr}${statusStr}`;
 }
@@ -24,13 +24,13 @@ function renderThreadLine(t: CoreThread): string {
 }
 
 function buildMarkdown(entities: CoreEntity[], threads: CoreThread[]): string {
-  const lines: string[] = ["# ЯДРО КАМПАНИИ: СУЩНОСТИ И СЮЖЕТНЫЕ ЛИНИИ", ""];
+  const lines: string[] = ["# CAMPAIGN CORE: ENTITIES AND PLOT THREADS", ""];
 
   const pcs = entities.filter((e) => e.role === "pc");
   const nonPcs = entities.filter((e) => e.role !== "pc");
 
   if (pcs.length > 0) {
-    lines.push("## Персонажи игроков");
+    lines.push("## Player characters");
     for (const pc of pcs) {
       lines.push(renderEntityLine(pc));
     }
@@ -38,7 +38,7 @@ function buildMarkdown(entities: CoreEntity[], threads: CoreThread[]): string {
   }
 
   if (nonPcs.length > 0) {
-    lines.push("## Сущности");
+    lines.push("## Entities");
     for (const e of nonPcs) {
       lines.push(renderEntityLine(e));
     }
@@ -49,7 +49,7 @@ function buildMarkdown(entities: CoreEntity[], threads: CoreThread[]): string {
   const closedThreads = threads.filter((t) => t.status === "closed");
 
   if (openThreads.length > 0) {
-    lines.push("## Открытые сюжетные линии");
+    lines.push("## Open plot threads");
     for (const t of openThreads) {
       lines.push(renderThreadLine(t));
     }
@@ -57,7 +57,7 @@ function buildMarkdown(entities: CoreEntity[], threads: CoreThread[]): string {
   }
 
   if (closedThreads.length > 0) {
-    lines.push("## Завершенные сюжетные линии");
+    lines.push("## Closed plot threads");
     for (const t of closedThreads) {
       lines.push(renderThreadLine(t));
     }

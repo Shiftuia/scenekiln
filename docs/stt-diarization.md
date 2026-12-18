@@ -67,7 +67,7 @@ apart from sharing the formatter.
 
 ### Speaker index → identity: the decision
 
-Speaker indices are per-request, so any code-level map "speaker 1 = Борин's
+Speaker indices are per-request, so any code-level map "speaker 1 = Mira Thornfield's
 player" would be wrong from the second chunk on. Options considered:
 
 1. Transcribe the whole session in one call — impossible live (chunks arrive

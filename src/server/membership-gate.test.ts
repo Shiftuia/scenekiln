@@ -44,8 +44,8 @@ test("campaign membership gate: stranger gets 404 across route classes; owner/pl
     const strangerAccountId = ownerAccountId + 3;
     await pool.query(
       "INSERT INTO accounts (id, email) OVERRIDING SYSTEM VALUE VALUES ($1, $2), ($3, $4), ($5, $6), ($7, $8) ON CONFLICT (id) DO NOTHING",
-      [ownerAccountId, `owner-${ownerAccountId}@test.local`, playerAccountId, `player-${playerAccountId}@test.local`,
-        viewerAccountId, `viewer-${viewerAccountId}@test.local`, strangerAccountId, `stranger-${strangerAccountId}@test.local`],
+      [ownerAccountId, `owner-${ownerAccountId}@example.test`, playerAccountId, `player-${playerAccountId}@example.test`,
+        viewerAccountId, `viewer-${viewerAccountId}@example.test`, strangerAccountId, `stranger-${strangerAccountId}@example.test`],
     );
     await bumpAccountsSequence(pool);
     const created = await campaign.createCampaign("Membership test", undefined, String(ownerAccountId));

@@ -237,8 +237,8 @@ test("a legacy campaign row without visual/photoLocation/stylePrompt/reference d
       cover: { status: "COMPLETE" },
       stylePrompt: "old style",
     }, [
-      { id: "c1", name: "Борин Медный", description: "Дворф. На референсном фото в центре." },
-      { id: "c2", name: "Ведущий", description: "Гейм-мастер." },
+      { id: "c1", name: "Tobin Ash", description: "Dwarf. In the center of the reference photo." },
+      { id: "c2", name: "Host", description: "Game master." },
     ]);
 
     const manager = new CampaignManager(pool, campaignsDir);
@@ -253,7 +253,7 @@ test("a legacy campaign row without visual/photoLocation/stylePrompt/reference d
     assert.equal(summary?.characterCount, 2);
     assert.equal(summary?.ownerId, "local");
 
-    await manager.updateCharacter(id, "c1", { description: "Дворф с заплетённой бородой." });
+    await manager.updateCharacter(id, "c1", { description: "Dwarf with a braided beard." });
     const captured1 = await manager.beginVisual(id, "c1");
     assert.ok(captured1);
     await manager.finishVisual(id, "c1", captured1.visualRevision!, { visual: "Dwarf man, braided beard." });
@@ -263,7 +263,7 @@ test("a legacy campaign row without visual/photoLocation/stylePrompt/reference d
     await manager.updateCampaign(id, { stylePresetId: "custom", styleCustomText: "new style" });
 
     const saved = await manager.getCampaign(id);
-    assert.equal(saved.characters[0].description, "Дворф с заплетённой бородой.");
+    assert.equal(saved.characters[0].description, "Dwarf with a braided beard.");
     assert.equal(saved.characters[0].visual, "Dwarf man, braided beard.");
     assert.equal(saved.characters[0].visualStatus, "ready");
     assert.equal(saved.characters[1].visual, "Not depicted; no fixed appearance.");
@@ -285,10 +285,10 @@ test("legacy referencePosition enum migrates to free-text photoLocation on read;
       createdAt: "2026-08-29T15:19:36.020Z",
       updatedAt: "2026-09-09T20:30:47.631Z",
     }, [
-      { id: "c1", name: "Борин Медный", description: "Дворф.", referencePosition: "center" },
-      { id: "c2", name: "Искра Светлая", description: "Полуэльф.", referencePosition: "right" },
-      { id: "c3", name: "Лира Звёздная", description: "Эльф.", referencePosition: "left" },
-      { id: "c4", name: "Ведущий", description: "Гейм-мастер.", referencePosition: "none" },
+      { id: "c1", name: "Tobin Ash", description: "Dwarf.", referencePosition: "center" },
+      { id: "c2", name: "Mira Thornfield", description: "Half-elf.", referencePosition: "right" },
+      { id: "c3", name: "Sela Vane", description: "Elf.", referencePosition: "left" },
+      { id: "c4", name: "Host", description: "Game master.", referencePosition: "none" },
     ]);
 
     const manager = new CampaignManager(pool, campaignsDir);

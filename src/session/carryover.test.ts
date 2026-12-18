@@ -43,11 +43,11 @@ test("buildCarryoverText surfaces recentStories' present list, deduped across ch
   const text = buildCarryoverText({
     recentSummaries: [],
     recentStories: [
-      story([{ who: ["Борин"], action: "fought", kind: "fought", confidence: "high" }], ["Борин", "Искра"]),
-      story([], ["Искра", "Нил"]),
+      story([{ who: ["Tobin"], action: "fought", kind: "fought", confidence: "high" }], ["Tobin", "Mira"]),
+      story([], ["Mira", "Sela"]),
     ],
   });
-  assert.match(text!, /Present: Борин, Искра, Нил/);
+  assert.match(text!, /Present: Tobin, Mira, Sela/);
 });
 
 test("buildCarryoverText truncates to CARRYOVER_MAX_CHARS with a trailing ellipsis", () => {

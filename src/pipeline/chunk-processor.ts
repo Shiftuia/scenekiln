@@ -314,6 +314,7 @@ async function processTranscriptionStep(
             {
               characterId: HOST_SLOT_ID,
               characterName: "Host",
+              // Intentional Russian: spoken host cues ("host", "game master") used for self-intro matching.
               aliases: ["ведущий", "ведущая", "мастер", ...(campaign?.gameMasterName ? [campaign.gameMasterName] : [])],
               isHost: true,
             },

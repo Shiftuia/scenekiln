@@ -63,7 +63,7 @@ async function setupCoreFixture(fundUsd = 1.0) {
   const ownerId = String(accountId);
 
   const campaignMgr = new CampaignManager(pool, dir);
-  const created = await campaignMgr.createCampaign("Хроники Забытых Королевств", undefined, ownerId);
+  const created = await campaignMgr.createCampaign("The Lantern Road", undefined, ownerId);
   const campaignId = created.id;
 
   const billing = new BillingLedger(pool);
@@ -94,13 +94,13 @@ async function createSessionAndNoteRecords(
     `INSERT INTO game_sessions (campaign_id, slug, name, chunk_duration_seconds, lifecycle)
      VALUES ($1, $2, $3, 300, 'ENDED')
      RETURNING id`,
-    [campaignId, sessionSlug, `Сессия ${sessionNum}`],
+    [campaignId, sessionSlug, `Session ${sessionNum}`],
   );
   const sessionId = sessionRes.rows[0].id;
 
   const noteRes = await pool.query<{ id: string }>(
     `INSERT INTO session_notes (campaign_id, session_id, model, prompt_version, status, cost_micros)
-     VALUES ($1, $2, 'test-model', 'k2-v1', 'done', 1000)
+     VALUES ($1, $2, 'test-model', 'k2-v2', 'done', 1000)
      RETURNING id`,
     [campaignId, sessionId],
   );
@@ -188,29 +188,29 @@ test("K3 campaign core: merge of 3 synthetic sessions (character with alias, thr
   const f = await setupCoreFixture(1.0);
   try {
     // -------------------------------------------------------------
-    // Session 1: Character "Олаф" + Thread "Очистить подвал" (open)
+    // Session 1: Character "Old Harl" + Thread "Clear the cellar" (open)
     // -------------------------------------------------------------
     const s1 = await createSessionAndNoteRecords(f.pool, f.campaignId, "session-01", 1, [
       {
         kind: "entity",
-        key: "олаф",
+        key: "old harl",
         body: {
-          name: "Олаф",
+          name: "Old Harl",
           type: "character",
           role: "npc",
           aliases: [],
-          description: "Местный торговец травами.",
-          status: "жив",
-          quotes: [{ chunk: 0, text: "Олаф продает зелья" }],
+          description: "Local herb merchant.",
+          status: "alive",
+          quotes: [{ chunk: 0, text: "Old Harl sells potions" }],
         },
       },
       {
         kind: "thread",
-        key: "очистить подвал",
+        key: "clear the cellar",
         body: {
-          title: "Очистить подвал",
+          title: "Clear the cellar",
           kind: "quest",
-          summary: "Крысы заполонили погреб таверны.",
+          summary: "Rats have overrun the tavern cellar.",
           status: "open",
         },
       },
@@ -240,42 +240,42 @@ test("K3 campaign core: merge of 3 synthetic sessions (character with alias, thr
 
     const entitiesAfterS1 = await getActiveCoreEntities(f.pool, f.campaignId);
     assert.equal(entitiesAfterS1.length, 1);
-    const olafCard = entitiesAfterS1[0];
-    assert.equal(olafCard.canonical_name, "Олаф");
-    assert.equal(olafCard.kind, "character");
-    assert.equal(olafCard.role, "npc");
-    assert.equal(olafCard.sessions_count, 1);
+    const harlCard = entitiesAfterS1[0];
+    assert.equal(harlCard.canonical_name, "Old Harl");
+    assert.equal(harlCard.kind, "character");
+    assert.equal(harlCard.role, "npc");
+    assert.equal(harlCard.sessions_count, 1);
 
     const threadsAfterS1 = await getCoreThreads(f.pool, f.campaignId);
     assert.equal(threadsAfterS1.length, 1);
     const cellarThread = threadsAfterS1[0];
-    assert.equal(cellarThread.title, "Очистить подвал");
+    assert.equal(cellarThread.title, "Clear the cellar");
     assert.equal(cellarThread.status, "open");
 
     // -----------------------------------------------------------------
-    // Session 2: "Купец Олаф" (alias) + Thread "Очистить подвал" (progressed)
+    // Session 2: "Harl the Merchant" (alias) + Thread "Clear the cellar" (progressed)
     // -----------------------------------------------------------------
     const s2 = await createSessionAndNoteRecords(f.pool, f.campaignId, "session-02", 2, [
       {
         kind: "entity",
-        key: "купец олаф",
+        key: "harl the merchant",
         body: {
-          name: "Купец Олаф",
+          name: "Harl the Merchant",
           type: "character",
           role: "npc",
           aliases: [],
-          description: "Благодарный купец.",
-          status: "жив",
-          quotes: [{ chunk: 0, text: "Купец Олаф благодарит отряд" }],
+          description: "A grateful merchant.",
+          status: "alive",
+          quotes: [{ chunk: 0, text: "Harl the Merchant thanks the party" }],
         },
       },
       {
         kind: "thread",
-        key: "очистить подвал",
+        key: "clear the cellar",
         body: {
-          title: "Очистить подвал",
+          title: "Clear the cellar",
           kind: "quest",
-          summary: "Герои перебили половину крыс.",
+          summary: "The heroes killed half the rats.",
           status: "progressed",
         },
       },
@@ -286,8 +286,8 @@ test("K3 campaign core: merge of 3 synthetic sessions (character with alias, thr
         req.onUsage?.({ model: req.model!, costUsd: 0.01, finishReason: "stop" });
         return JSON.stringify({
           operations: [
-            { op: "link", new_id: s2.recordIds[0], existing_id: olafCard.id },
-            { op: "add_alias", id: olafCard.id, alias: "Купец Олаф" },
+            { op: "link", new_id: s2.recordIds[0], existing_id: harlCard.id },
+            { op: "add_alias", id: harlCard.id, alias: "Harl the Merchant" },
             { op: "link", new_id: s2.recordIds[1], existing_id: cellarThread.id },
             { op: "set_status", id: cellarThread.id, status: "progressed" },
           ],
@@ -295,7 +295,7 @@ test("K3 campaign core: merge of 3 synthetic sessions (character with alias, thr
       },
     };
 
-    // Note: Step A might match "Купец Олаф" because of alias "Олаф", or Step B links it.
+    // Note: Step A might match "Harl the Merchant" because of alias "Old Harl", or Step B links it.
     const res2 = await mergeSessionIntoCore({
       pool: f.pool,
       llm: llmS2,
@@ -307,39 +307,39 @@ test("K3 campaign core: merge of 3 synthetic sessions (character with alias, thr
 
     const entitiesAfterS2 = await getActiveCoreEntities(f.pool, f.campaignId);
     assert.equal(entitiesAfterS2.length, 1);
-    const olafCard2 = entitiesAfterS2[0];
-    assert.equal(olafCard2.canonical_name, "Олаф");
-    assert.equal(olafCard2.sessions_count, 2);
-    assert.ok(olafCard2.aliases.includes("Купец Олаф"));
+    const harlCard2 = entitiesAfterS2[0];
+    assert.equal(harlCard2.canonical_name, "Old Harl");
+    assert.equal(harlCard2.sessions_count, 2);
+    assert.ok(harlCard2.aliases.includes("Harl the Merchant"));
 
     const threadsAfterS2 = await getCoreThreads(f.pool, f.campaignId);
     assert.equal(threadsAfterS2.length, 1);
     assert.equal(threadsAfterS2[0].status, "progressed");
 
     // -------------------------------------------------------------
-    // Session 3: Character "Олаф" (Step A exact match) + Thread closed
+    // Session 3: Character "Old Harl" (Step A exact match) + Thread closed
     // -------------------------------------------------------------
     const s3 = await createSessionAndNoteRecords(f.pool, f.campaignId, "session-03", 3, [
       {
         kind: "entity",
-        key: "олаф",
+        key: "old harl",
         body: {
-          name: "Олаф",
+          name: "Old Harl",
           type: "character",
           role: "npc",
           aliases: [],
-          description: "Наградил героев золотом.",
-          status: "жив",
-          quotes: [{ chunk: 0, text: "Олаф передает мешочек монет" }],
+          description: "Rewarded the heroes with gold.",
+          status: "alive",
+          quotes: [{ chunk: 0, text: "Old Harl hands over a pouch of coins" }],
         },
       },
       {
         kind: "thread",
-        key: "очистить подвал",
+        key: "clear the cellar",
         body: {
-          title: "Очистить подвал",
+          title: "Clear the cellar",
           kind: "quest",
-          summary: "Гнездо крыс уничтожено.",
+          summary: "The rat nest is destroyed.",
           status: "closed",
         },
       },
@@ -363,7 +363,7 @@ test("K3 campaign core: merge of 3 synthetic sessions (character with alias, thr
       sessionId: s3.sessionId,
       spendGate: f.spendGate,
     });
-    // Step A matches Олаф deterministically
+    // Step A matches Old Harl deterministically
     assert.equal(res3.stepAMatchedCount, 1);
 
     const entitiesAfterS3 = await getActiveCoreEntities(f.pool, f.campaignId);
@@ -386,15 +386,15 @@ test("K3 campaign core: GM edits survive subsequent merge (locked_fields and pin
     const entity = await insertCoreEntity(f.pool, {
       campaign_id: f.campaignId,
       kind: "npc",
-      canonical_name: "Барон Вальтер",
-      aliases: ["Вальтер"],
-      summary: "Правитель замка.",
-      current_status: "жив",
+      canonical_name: "Baron Aldric",
+      aliases: ["Aldric"],
+      summary: "Ruler of the castle.",
+      current_status: "alive",
     });
 
     // 2. GM manually edits summary, sets pinned=true, locking fields
     const updated = await updateCoreEntity(f.pool, entity.id, {
-      summary: "Мудрый и справедливый правитель города, ключевой союзник партии.",
+      summary: "Wise and just ruler of the city, a key ally of the party.",
       pinned: true,
       locked_fields: ["summary", "pinned"],
     });
@@ -405,12 +405,12 @@ test("K3 campaign core: GM edits survive subsequent merge (locked_fields and pin
     const s = await createSessionAndNoteRecords(f.pool, f.campaignId, "session-04", 4, [
       {
         kind: "entity",
-        key: "барон вальтер",
+        key: "baron aldric",
         body: {
-          name: "Барон Вальтер",
+          name: "Baron Aldric",
           type: "character",
           role: "npc",
-          description: "Жадный дворянин.",
+          description: "Greedy nobleman.",
         },
       },
     ]);
@@ -419,8 +419,8 @@ test("K3 campaign core: GM edits survive subsequent merge (locked_fields and pin
       async complete() {
         return JSON.stringify({
           operations: [
-            { op: "update_summary", id: entity.id, text: "Жадный дворянин, подозреваемый в измене." },
-            { op: "set_status", id: entity.id, status: "ранен" },
+            { op: "update_summary", id: entity.id, text: "Greedy nobleman suspected of treason." },
+            { op: "set_status", id: entity.id, status: "wounded" },
           ],
         });
       },
@@ -437,9 +437,9 @@ test("K3 campaign core: GM edits survive subsequent merge (locked_fields and pin
     // Verify: locked summary was NOT overwritten; status was updated because not locked
     const after = await getCoreEntity(f.pool, f.campaignId, entity.id);
     assert.ok(after);
-    assert.equal(after.summary, "Мудрый и справедливый правитель города, ключевой союзник партии.");
+    assert.equal(after.summary, "Wise and just ruler of the city, a key ally of the party.");
     assert.equal(after.pinned, true);
-    assert.equal(after.current_status, "ранен");
+    assert.equal(after.current_status, "wounded");
   } finally {
     await f.cleanup();
   }
@@ -450,8 +450,8 @@ test("K3 campaign core: Pinned & recent — last_session_id reflects the real la
   try {
     // Session 1: two NPCs appear.
     const s1 = await createSessionAndNoteRecords(f.pool, f.campaignId, "pr-session-01", 1, [
-      { kind: "entity", key: "старая карта", body: { name: "Старая карта", type: "item", role: "none" } },
-      { kind: "entity", key: "трактирщик", body: { name: "Трактирщик", type: "character", role: "npc" } },
+      { kind: "entity", key: "old map", body: { name: "Old Map", type: "item", role: "none" } },
+      { kind: "entity", key: "innkeeper", body: { name: "Innkeeper", type: "character", role: "npc" } },
     ]);
     const llmS1: LLMProvider = {
       async complete(req) {
@@ -468,7 +468,7 @@ test("K3 campaign core: Pinned & recent — last_session_id reflects the real la
 
     // Session 2 (a real later game_sessions row, not just a counter): only one new NPC appears.
     const s2 = await createSessionAndNoteRecords(f.pool, f.campaignId, "pr-session-02", 2, [
-      { kind: "entity", key: "страж ворот", body: { name: "Страж ворот", type: "character", role: "npc" } },
+      { kind: "entity", key: "gate guard", body: { name: "Gate Guard", type: "character", role: "npc" } },
     ]);
     assert.ok(s2.sessionId > s1.sessionId, "session 2 must be the later DB row");
     const llmS2: LLMProvider = {
@@ -482,7 +482,7 @@ test("K3 campaign core: Pinned & recent — last_session_id reflects the real la
     // GM pins the item from session 1.
     const entities = await getActiveCoreEntities(f.pool, f.campaignId);
     const mapEntity = (name: string) => entities.find((e) => e.canonical_name === name)!;
-    await updateCoreEntity(f.pool, mapEntity("Старая карта").id, { pinned: true, locked_fields: ["pinned"] });
+    await updateCoreEntity(f.pool, mapEntity("Old Map").id, { pinned: true, locked_fields: ["pinned"] });
 
     const finalEntities = await getActiveCoreEntities(f.pool, f.campaignId);
     const newestSession = Math.max(...finalEntities.map((e) => e.last_session_id ?? 0));
@@ -491,8 +491,8 @@ test("K3 campaign core: Pinned & recent — last_session_id reflects the real la
     const featured = finalEntities.filter((e) => e.pinned || e.last_session_id === newestSession);
     const featuredNames = featured.map((e) => e.canonical_name).sort();
     // Pinned & recent = {pinned item} + {entity mentioned in the last real session}
-    assert.deepEqual(featuredNames, ["Старая карта", "Страж ворот"]);
-    assert.ok(!featuredNames.includes("Трактирщик"), "an entity only seen in an earlier session must not be featured as recent");
+    assert.deepEqual(featuredNames, ["Gate Guard", "Old Map"]);
+    assert.ok(!featuredNames.includes("Innkeeper"), "an entity only seen in an earlier session must not be featured as recent");
   } finally {
     await f.cleanup();
   }
@@ -505,26 +505,26 @@ test("K3 campaign core: GM merge and split operations", async () => {
     const entA = await insertCoreEntity(f.pool, {
       campaign_id: f.campaignId,
       kind: "npc",
-      canonical_name: "Таинственный шпион",
-      aliases: ["Тень"],
-      summary: "Следит за отрядом.",
+      canonical_name: "Mysterious Spy",
+      aliases: ["Shade"],
+      summary: "Watches the party.",
       mention_count: 3,
     });
 
     const entB = await insertCoreEntity(f.pool, {
       campaign_id: f.campaignId,
       kind: "npc",
-      canonical_name: "Варис",
-      aliases: ["Паук"],
-      summary: "Мастер над шептунами.",
+      canonical_name: "The Whisperer",
+      aliases: ["Spider"],
+      summary: "Master of whisperers.",
       mention_count: 5,
     });
 
     // Merge A into B
     const mergeResult = await mergeCoreEntities(f.pool, f.campaignId, entA.id, entB.id);
     assert.equal(mergeResult.source.merged_into_id, entB.id);
-    assert.ok(mergeResult.target.aliases.includes("Таинственный шпион"));
-    assert.ok(mergeResult.target.aliases.includes("Тень"));
+    assert.ok(mergeResult.target.aliases.includes("Mysterious Spy"));
+    assert.ok(mergeResult.target.aliases.includes("Shade"));
     assert.equal(mergeResult.target.mention_count, 8);
 
     // Active entities should now only return B
@@ -532,14 +532,14 @@ test("K3 campaign core: GM merge and split operations", async () => {
     assert.equal(active.length, 1);
     assert.equal(active[0].id, entB.id);
 
-    // Split B: split out "Тень" into a separate card
+    // Split B: split out "Shade" into a separate card
     const splitResult = await splitCoreEntity(f.pool, f.campaignId, entB.id, {
-      aliasesOrSourceIds: ["Тень"],
-      newName: "Тень (двойник)",
+      aliasesOrSourceIds: ["Shade"],
+      newName: "Shade (double)",
     });
 
-    assert.equal(splitResult.newEntity.canonical_name, "Тень (двойник)");
-    assert.ok(!splitResult.source.aliases.includes("Тень"), "Original entity should no longer have Тень alias");
+    assert.equal(splitResult.newEntity.canonical_name, "Shade (double)");
+    assert.ok(!splitResult.source.aliases.includes("Shade"), "Original entity should no longer have Shade alias");
 
     const activeAfterSplit = await getActiveCoreEntities(f.pool, f.campaignId);
     assert.equal(activeAfterSplit.length, 2);
@@ -557,8 +557,8 @@ test("K3 campaign core: size limit holds on synthetic set of 200 entities, PCs a
         campaign_id: f.campaignId,
         kind: "character",
         role: "pc",
-        canonical_name: `Игрок ${i} (Герой)`,
-        summary: `Главный герой кампании номер ${i}, отважный защитник земель.`,
+        canonical_name: `Player ${i} (Hero)`,
+        summary: `Main hero of the campaign number ${i}, a brave defender of the lands.`,
         sessions_count: 10,
         mention_count: 50,
       });
@@ -569,8 +569,8 @@ test("K3 campaign core: size limit holds on synthetic set of 200 entities, PCs a
       await insertCoreEntity(f.pool, {
         campaign_id: f.campaignId,
         kind: "npc",
-        canonical_name: `Ключевой NPC ${i}`,
-        summary: `Архимаг или король, закрепленный мастером в ядре кампании.`,
+        canonical_name: `Key NPC ${i}`,
+        summary: `An archmage or king pinned by the GM in the campaign core.`,
         pinned: true,
         sessions_count: 8,
         mention_count: 30,
@@ -582,8 +582,8 @@ test("K3 campaign core: size limit holds on synthetic set of 200 entities, PCs a
       await insertCoreEntity(f.pool, {
         campaign_id: f.campaignId,
         kind: "npc",
-        canonical_name: `Второстепенный житель ${i}`,
-        summary: `Обычный трактирщик, стражник или крестьянин из деревни номер ${i}, замеченный в одной из прошлых сессий.`,
+        canonical_name: `Minor resident ${i}`,
+        summary: `An ordinary innkeeper, guard or peasant from village number ${i}, seen in one of the past sessions.`,
         sessions_count: i % 5 + 1,
         mention_count: i,
       });
@@ -594,15 +594,15 @@ test("K3 campaign core: size limit holds on synthetic set of 200 entities, PCs a
       await insertCoreThread(f.pool, {
         campaign_id: f.campaignId,
         kind: "quest",
-        title: `Открытый квест ${i}`,
-        summary: `Важное расследование, продолжающееся уже несколько сессий.`,
+        title: `Open quest ${i}`,
+        summary: `An important investigation that has been going on for several sessions.`,
         status: "open",
       });
       await insertCoreThread(f.pool, {
         campaign_id: f.campaignId,
         kind: "quest",
-        title: `Завершенный квест ${i}`,
-        summary: `Старое задание, выполненное в первых сессиях.`,
+        title: `Closed quest ${i}`,
+        summary: `An old task completed in the first sessions.`,
         status: "closed",
       });
     }
@@ -616,7 +616,7 @@ test("K3 campaign core: size limit holds on synthetic set of 200 entities, PCs a
     // 2. All 4 PCs MUST be in the rendered output
     for (let i = 1; i <= 4; i++) {
       assert.ok(
-        renderResult.entities.some((e) => e.canonical_name === `Игрок ${i} (Герой)`),
+        renderResult.entities.some((e) => e.canonical_name === `Player ${i} (Hero)`),
         `PC ${i} must always be included`,
       );
     }
@@ -624,7 +624,7 @@ test("K3 campaign core: size limit holds on synthetic set of 200 entities, PCs a
     // 3. All 5 pinned NPCs MUST be in the rendered output
     for (let i = 1; i <= 5; i++) {
       assert.ok(
-        renderResult.entities.some((e) => e.canonical_name === `Ключевой NPC ${i}`),
+        renderResult.entities.some((e) => e.canonical_name === `Key NPC ${i}`),
         `Pinned NPC ${i} must always be included`,
       );
     }
@@ -646,8 +646,8 @@ test("K3 campaign core: ledger settlement via openPaidOperation during merge", a
     const s = await createSessionAndNoteRecords(f.pool, f.campaignId, "session-ledger", 1, [
       {
         kind: "entity",
-        key: "гном",
-        body: { name: "Гном", description: "Кузнец" },
+        key: "dwarf",
+        body: { name: "Dwarf", description: "Blacksmith" },
       },
     ]);
 
@@ -709,15 +709,15 @@ test("K3 campaign core: HTTP GM routes (/api/campaigns/:campaignId/knowledge/*)"
       const ent = await insertCoreEntity(f.pool, {
         campaign_id: f.campaignId,
         kind: "npc",
-        canonical_name: "Староста",
-        summary: "Глава деревни.",
+        canonical_name: "Greywater Reeve",
+        summary: "Head of the village.",
       });
 
       const th = await insertCoreThread(f.pool, {
         campaign_id: f.campaignId,
         kind: "quest",
-        title: "Пропавший караван",
-        summary: "Найти торговцев.",
+        title: "The missing caravan",
+        summary: "Find the traders.",
       });
 
       // GET /api/campaigns/:campaignId/knowledge/core
@@ -727,8 +727,8 @@ test("K3 campaign core: HTTP GM routes (/api/campaigns/:campaignId/knowledge/*)"
       assert.equal(getCoreRes.status, 200);
       const coreJson = await getCoreRes.json() as any;
       assert.equal(coreJson.ok, true);
-      assert.ok(coreJson.markdown.includes("Староста"));
-      assert.ok(coreJson.markdown.includes("Пропавший караван"));
+      assert.ok(coreJson.markdown.includes("Greywater Reeve"));
+      assert.ok(coreJson.markdown.includes("The missing caravan"));
 
       // PATCH entity
       const patchRes = await fetch(`${base}/api/campaigns/${f.campaignId}/knowledge/entities/${ent.id}`, {
@@ -738,15 +738,15 @@ test("K3 campaign core: HTTP GM routes (/api/campaigns/:campaignId/knowledge/*)"
           "x-forwarded-user": f.ownerId,
         },
         body: JSON.stringify({
-          canonical_name: "Староста Бран",
-          summary: "Уважаемый глава деревни.",
+          canonical_name: "Reeve of Greywater",
+          summary: "Respected head of the village.",
           kind: "place",
           pinned: true,
         }),
       });
       assert.equal(patchRes.status, 200);
       const patchJson = await patchRes.json() as any;
-      assert.equal(patchJson.entity.canonical_name, "Староста Бран");
+      assert.equal(patchJson.entity.canonical_name, "Reeve of Greywater");
       assert.equal(patchJson.entity.kind, "place");
       assert.ok(patchJson.entity.locked_fields.includes("kind"));
       assert.ok(patchJson.entity.locked_fields.includes("canonical_name"));

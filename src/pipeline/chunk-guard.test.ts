@@ -75,20 +75,20 @@ test("probeAudioDuration returns undefined for an unreadable file instead of thr
 test("isTranscriptSilent: empty / whitespace / under 15 chars is silent, real speech is not", () => {
   assert.equal(isTranscriptSilent(""), true);
   assert.equal(isTranscriptSilent("   \n  "), true);
-  assert.equal(isTranscriptSilent("Ага. Да."), true);
-  assert.equal(isTranscriptSilent("Мы идём по лесу, мы идём по лесу"), false);
+  assert.equal(isTranscriptSilent("Uh-huh. Yes."), true);
+  assert.equal(isTranscriptSilent("We walk through the forest, we walk through the forest"), false);
 });
 
 test("isTranscriptSilent judges diarized output on spoken text, not the speaker-label formatting", () => {
-  const formatted = "[00:01] Speaker 0: Да.\n[00:04] Speaker 1: Ага.";
+  const formatted = "[00:01] Speaker 0: Yes.\n[00:04] Speaker 1: Uh-huh.";
   assert.equal(formatted.length > 15, true);
   const segments = [
-    { start: 1, end: 2, text: "Да.", speaker: 0 },
-    { start: 4, end: 5, text: "Ага.", speaker: 1 },
+    { start: 1, end: 2, text: "Yes.", speaker: 0 },
+    { start: 4, end: 5, text: "Uh-huh.", speaker: 1 },
   ];
   assert.equal(isTranscriptSilent(formatted, segments), true);
   assert.equal(
-    isTranscriptSilent("[00:01] Speaker 0: Орки бегут на нас из леса.", [{ start: 1, end: 4, text: "Орки бегут на нас из леса.", speaker: 0 }]),
+    isTranscriptSilent("[00:01] Speaker 0: Orcs are running at us from the forest.", [{ start: 1, end: 4, text: "Orcs are running at us from the forest.", speaker: 0 }]),
     false,
   );
   // Provider returned no segments (mai-transcribe-2 on silence) and no text.

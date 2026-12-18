@@ -1,5 +1,13 @@
 import type { LLMProvider, LLMCompletionRequest } from "../../llm/provider.js";
-import { ENTITY_SYSTEM, RELATIONS_SYSTEM } from "./prompts.js";
+import {
+  ENTITY_SYSTEM,
+  RELATIONS_SYSTEM,
+  LABEL_SESSION,
+  LABEL_ROSTER,
+  LABEL_KNOWN,
+  LABEL_TRANSCRIPT,
+  LABEL_ENTITY_LIST,
+} from "./prompts.js";
 import {
   ENTITY_SCHEMA,
   RELATIONS_SCHEMA,
@@ -127,7 +135,7 @@ export async function extractSessionNotes(
   const rosterText = renderRoster(input.roster);
   const knownText = renderKnownEntities(input.priorEntities ?? [], input.priorThreads ?? [], input.priorRelations ?? []);
 
-  const header = `СЕССИЯ: ${input.sessionId}, ${input.chunks.length} чанков.\n\nРОСТЕР (персонажи игроков):\n${rosterText}\n\nИЗВЕСТНО ИЗ ПРОШЛЫХ СЕССИЙ:\n${knownText}\n\nТРАНСКРИПТ:\n${transcriptText}`;
+  const header = `${LABEL_SESSION}: ${input.sessionId}, ${input.chunks.length} chunks.\n\n${LABEL_ROSTER}:\n${rosterText}\n\n${LABEL_KNOWN}:\n${knownText}\n\n${LABEL_TRANSCRIPT}:\n${transcriptText}`;
 
   // Call 1: Entities
   const call1Result = await callLlmWithFallback<Call1Output>(
@@ -154,7 +162,7 @@ export async function extractSessionNotes(
 
   const rawEntities = call1Result.parsed.entities || [];
   const entityListSummary = rawEntities
-    .map((e) => `- [${e.type}] ${e.name}${e.aliases?.length ? ` (алиасы: ${e.aliases.join(", ")})` : ""}`)
+    .map((e) => `- [${e.type}] ${e.name}${e.aliases?.length ? ` (aliases: ${e.aliases.join(", ")})` : ""}`)
     .join("\n");
 
   // Call 2: Relations, threads, route
@@ -164,7 +172,7 @@ export async function extractSessionNotes(
     (model) => ({
       model,
       system: RELATIONS_SYSTEM,
-      user: `${header}\n\nСПИСОК СУЩНОСТЕЙ ЭТОЙ СЕССИИ (шаг 1):\n${entityListSummary || "(пусто)"}`,
+      user: `${header}\n\n${LABEL_ENTITY_LIST} FOR THIS SESSION (step 1):\n${entityListSummary || "(empty)"}`,
       jsonSchema: { name: "session_relations", schema: RELATIONS_SCHEMA },
       temperature: 0.2,
       reasoningEffort: "low",

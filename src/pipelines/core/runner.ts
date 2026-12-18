@@ -36,8 +36,8 @@ export interface RunStageResult<O> {
 /**
  * The ONLY place that calls a stage's run(), persists stage_results +
  * generation_costs, and measures duration — a stage itself never writes
- * either table (see stage.ts's doc comment and ADR item "Стоимость пишет
- * только runner"). Idempotent by design: a prior successful run for the
+ * either table (see stage.ts's doc comment and ADR item "only the runner
+ * writes cost"). Idempotent by design: a prior successful run for the
  * exact same (scope, stage, version, input) is replayed instead of
  * re-calling the model/provider, unless forceRerun is set.
  */

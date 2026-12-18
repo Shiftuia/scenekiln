@@ -4,7 +4,7 @@ import type { ExtractNotesResult } from "./generator.js";
 import type { SessionNotesData } from "./schema.js";
 import { normLine } from "./overlap.js";
 
-export const NOTES_PROMPT_VERSION = "k2-v1";
+export const NOTES_PROMPT_VERSION = "k2-v2";
 
 export interface SessionNotesRow {
   id: string;

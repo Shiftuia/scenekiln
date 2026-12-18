@@ -92,7 +92,7 @@ export function createRollcallRouter(deps: RollcallRouterDeps): Router {
       ];
       const rosterIds = characters.map((c) => c.id);
       const status = computeRollcallStatus(samples, rosterIds);
-      // Device info and verification state (§4/§5а)
+      // Device info and verification state (card §4/§5a)
       const sessionMeta = await deps.rollcall.getSessionRollcall(dbSessionId);
       // Previous session that has a complete rollcall (for "reuse" button)
       const previousSession = await deps.rollcall.findLatestSessionRollcallInfo(req.params.campaignId, dbSessionId);
@@ -106,7 +106,7 @@ export function createRollcallRouter(deps: RollcallRouterDeps): Router {
         // Device tracking fields (null when no device recorded yet)
         deviceId: sessionMeta?.deviceId ?? null,
         deviceLabel: sessionMeta?.deviceLabel ?? null,
-        // Post-rollcall verification (§5а) — null when not yet verified
+        // Post-rollcall verification (card §5a) — null when not yet verified
         verified: sessionMeta?.verified ?? null,
         verificationProblems: sessionMeta?.verificationProblems ?? null,
       });
@@ -168,7 +168,7 @@ export function createRollcallRouter(deps: RollcallRouterDeps): Router {
           return;
         }
 
-        // "Всё равно продолжить" sets verified: partial
+        // "Continue anyway" sets verified: partial
         if (req.body?.action === "accept_partial" || req.body?.action === "continue_partial") {
           await deps.rollcall.setSessionVerification(dbSessionId, "partial");
           res.json({ ok: true, verified: "partial" });

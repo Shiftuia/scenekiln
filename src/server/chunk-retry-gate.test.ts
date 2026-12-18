@@ -37,7 +37,7 @@ test("chunk retry route: 400 with a clear reason while PAID_CALLS_ENABLED is off
   try {
     const campaign = new CampaignManager(pool, dir);
     const ownerAccountId = 200001 + Math.floor(Math.random() * 100000);
-    await pool.query("INSERT INTO accounts (id, email) OVERRIDING SYSTEM VALUE VALUES ($1, $2) ON CONFLICT (id) DO NOTHING", [ownerAccountId, `owner-${ownerAccountId}@test.local`]);
+    await pool.query("INSERT INTO accounts (id, email) OVERRIDING SYSTEM VALUE VALUES ($1, $2) ON CONFLICT (id) DO NOTHING", [ownerAccountId, `owner-${ownerAccountId}@example.test`]);
     await bumpAccountsSequence(pool);
     const created = await campaign.createCampaign("Retry gate test", undefined, String(ownerAccountId));
 

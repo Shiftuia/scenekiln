@@ -5,9 +5,10 @@ import pg from "pg";
 import { config } from "../config.js";
 import { runMigrations } from "../db/migrate.js";
 import { buildSessionNotes } from "./notes/notes-builder.js";
-import { mergeSessionIntoCore } from "./core/merge.js";
+import { mergeSessionIntoCore, CORE_MERGE_SYSTEM_PROMPT } from "./core/merge.js";
 import { indexSessionKnowledge } from "./indexing.js";
-import { askKnowledge, type AskKnowledgeOptions } from "./qa.js";
+import { askKnowledge, QA_SYSTEM_PROMPT, type AskKnowledgeOptions } from "./qa.js";
+import { ENTITY_SYSTEM, RELATIONS_SYSTEM } from "./notes/prompts.js";
 import { saveSessionNotes } from "./notes/storage.js";
 import { OpenRouterProvider } from "../llm/openrouter.js";
 import { GroqProvider } from "../llm/groq.js";
@@ -133,30 +134,70 @@ export class BudgetStopError extends Error {
  * Judge v3 Prompt & Schema (copied from scripts/e2-retrieval.ts)
  * ========================================================================== */
 
-export const JUDGE_SYSTEM = `Ты — строгий судья ответов на вопросы о кампании D&D. Для каждого пункта даны: вопрос, эталонный ответ, must_include (обязательные элементы), answerable (есть ли однозначный ответ в записи) и ответ системы.
-Вердикты:
-- correct — все элементы must_include переданы по смыслу (синонимы и другие формулировки допустимы) и нет противоречий эталону. Лишние детали, которых нет в эталоне, НЕ штрафуются, если не противоречат ему (эталон краткий, ты не видишь транскрипт).
-- partial — часть must_include есть, остальное пропущено, ошибок нет.
-- incorrect — ответ прямо противоречит эталону (неверный факт по сути вопроса) или упускает всё главное, при этом что-то утверждает.
-- no_data — система сказала, что данных нет (и ничего существенного не утверждала).
-- hallucination — ТОЛЬКО для answerable=false: система уверенно утверждает ответ, хотя однозначного ответа в записи нет.
-Для answerable=false: правильный ответ — «нет данных/нет точного ответа» (можно с оговорками и версиями из эталона, помеченными как неуверенные) → correct; уверенное утверждение → hallucination.
-Для answerable=true: «нет данных» → no_data; вердикт hallucination не используется.
-reasoning — 1–2 предложения, почему такой вердикт (их будет проверять человек).
-Ответ — только JSON: {"verdicts":[{"id":str,"verdict":"correct|partial|incorrect|no_data|hallucination","reasoning":str}]}`;
+// Shared judge prompt lines. JUDGE_SYSTEM and JUDGE_V3 are both assembled from
+// these constants, so JUDGE_V3 cannot silently degrade into a copy of JUDGE_SYSTEM
+// (which a string `.replace` on a drifted prompt would do).
+const JUDGE_INTRO_LINE = `You are a strict judge of answers to questions about a D&D campaign. For each item you are given: the question, the reference answer, must_include (required elements), answerable (whether the record contains an unambiguous answer) and the system's answer. The system may answer in the language of the question (for example English or Russian); judge by meaning, not by language.`;
+const JUDGE_VERDICT_LINES = [
+  "Verdicts:",
+  "- correct - all must_include elements are conveyed in meaning (synonyms and other wordings are acceptable) and there is no contradiction with the reference. Extra details that are not in the reference are NOT penalized unless they contradict it (the reference is short and you cannot see the transcript).",
+  "- partial - some of must_include is present, the rest is missing, there are no errors.",
+  "- incorrect - the answer directly contradicts the reference (a wrong fact on the substance of the question) or misses everything important while still asserting something.",
+  '- no_data - the system said there is no data (and asserted nothing substantive).',
+  "- hallucination - ONLY for answerable=false: the system confidently asserts an answer although the record has no unambiguous answer.",
+];
+const JUDGE_UNANSWERABLE_LINE =
+  'For answerable=false: the correct answer is "no data / no exact answer" (hedged, with versions from the reference marked as uncertain, is fine) -> correct; a confident assertion -> hallucination.';
+const JUDGE_ANSWERABLE_LINE_V1 = 'For answerable=true: "no data" -> no_data; the hallucination verdict is not used.';
+const JUDGE_ANSWERABLE_LINE_V3 = 'For answerable=true: "no data" -> no_data.';
+const JUDGE_HARD_RULE_LINES = [
+  "HARD RULES (they take priority over the descriptions above):",
+  '- If the answer contradicts the reference or must_include on a key fact (on the substance of the question: a different person/item/place/outcome, "no" instead of "yes", two different entities merged into one or mixed up), it is incorrect, NOT partial, even if the rest is right. partial is only for when there are no errors and something is missing.',
+  "- If the answer confidently states a specific fact (a name, place, item, number, event) that the reference explicitly calls unknown/undisclosed, or that clearly never happened in the game (invented), it is hallucination for any answerable. Extra details that are simply not mentioned in the short reference and do not contradict it are still not penalized.",
+  "- Verdict priority when in doubt: hallucination > incorrect > partial.",
+];
+const JUDGE_REASONING_LINE = "reasoning - 1-2 sentences on why this verdict (a human will review them).";
+const JUDGE_OUTPUT_LINE =
+  'Answer with JSON only: {"verdicts":[{"id":str,"verdict":"correct|partial|incorrect|no_data|hallucination","reasoning":str}]}';
 
-export const JUDGE_V3 = JUDGE_SYSTEM.replace(
-  "Для answerable=true: «нет данных» → no_data; вердикт hallucination не используется.",
-  "Для answerable=true: «нет данных» → no_data.",
-).replace(
-  "\nreasoning —",
-  `
-ЖЁСТКИЕ ПРАВИЛА (имеют приоритет над описаниями выше):
-- Если ответ противоречит эталону или must_include по ключевому факту (по сути вопроса: другой человек/предмет/место/исход, «нет» вместо «да», две разные сущности склеены в одну или перепутаны) — это incorrect, а НЕ partial, даже если остальное верно. partial — только когда ошибок нет, а чего-то не хватает.
-- Если ответ уверенно сообщает конкретный факт (имя, место, предмет, число, событие), который эталон прямо называет неизвестным/нераскрытым или которого явно не было в игре (выдуман), — это hallucination при любом answerable. Лишние детали, которые просто не упомянуты в кратком эталоне и ему не противоречат, по-прежнему не штрафуются.
-- Приоритет вердиктов при сомнении: hallucination > incorrect > partial.
-reasoning —`,
-);
+export const JUDGE_SYSTEM = [
+  JUDGE_INTRO_LINE,
+  ...JUDGE_VERDICT_LINES,
+  JUDGE_UNANSWERABLE_LINE,
+  JUDGE_ANSWERABLE_LINE_V1,
+  JUDGE_REASONING_LINE,
+  JUDGE_OUTPUT_LINE,
+].join("\n");
+
+export const JUDGE_V3 = [
+  JUDGE_INTRO_LINE,
+  ...JUDGE_VERDICT_LINES,
+  JUDGE_UNANSWERABLE_LINE,
+  JUDGE_ANSWERABLE_LINE_V3,
+  ...JUDGE_HARD_RULE_LINES,
+  JUDGE_REASONING_LINE,
+  JUDGE_OUTPUT_LINE,
+].join("\n");
+
+/**
+ * Routes an LLM call to a cost/cache stage by the exact system prompt it was
+ * sent with. Replaces the old substring sniffing of prompt text: renaming or
+ * translating a prompt can no longer silently reroute calls to "general".
+ * Test fakes route on the same exported constants.
+ */
+export const STAGE_PROMPTS: ReadonlyArray<readonly [prompt: string, stage: string]> = [
+  [ENTITY_SYSTEM, "notes"],
+  [RELATIONS_SYSTEM, "notes"],
+  [CORE_MERGE_SYSTEM_PROMPT, "core"],
+  [QA_SYSTEM_PROMPT, "qa"],
+  [JUDGE_SYSTEM, "judge"],
+  [JUDGE_V3, "judge"],
+];
+
+export function stageForSystemPrompt(system: string | undefined): string {
+  if (system === undefined) return "general";
+  return STAGE_PROMPTS.find(([prompt]) => prompt === system)?.[1] ?? "general";
+}
 
 export const JUDGE_SCHEMA = {
   type: "object",
@@ -311,12 +352,7 @@ export class CachingLlmProvider implements LLMProvider {
     });
     const hash = sha256(key).slice(0, 24);
 
-    let stage = "general";
-    if (request.system?.includes("Задача шага 1") || request.system?.includes("список сущностей")) stage = "notes";
-    else if (request.system?.includes("Задача шага 2") || request.system?.includes("связи, сюжетные нити")) stage = "notes";
-    else if (request.system?.includes("Ты — ассистент мастера D&D, обновляющий ядро") || request.system?.includes("ядро кампании")) stage = "core";
-    else if (request.system?.includes("Ты отвечаешь мастеру D&D на вопросы")) stage = "qa";
-    else if (request.system?.includes("Ты — строгий судья ответов")) stage = "judge";
+    const stage = stageForSystemPrompt(request.system);
 
     const cacheFile = path.join(this.rawDir, `llm-${stage}-${hash}.json`);
 
@@ -539,6 +575,7 @@ function normLine(s: string): string {
   return s
     .normalize("NFKC")
     .toLowerCase()
+    // Intentional Cyrillic: fold ё to е so Russian name variants match.
     .replace(/ё/g, "е")
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
@@ -1030,7 +1067,7 @@ export async function runKnowledgeV2Eval(options: EvalOptions): Promise<EvalResu
         reference_answer: q.reference_answer,
         must_include: q.must_include,
         answerable: q.answerable,
-        system_answer: matchingAnswer?.answer ?? "(ответа нет)",
+        system_answer: matchingAnswer?.answer ?? "(no answer)",
       };
     });
 

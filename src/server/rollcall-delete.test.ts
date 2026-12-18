@@ -75,7 +75,7 @@ test("DELETE one sample: removes the row and object, resets verification, non-ow
     // non-owner (player) is rejected
     {
       const strangerAccountId = 900001 + Math.floor(Math.random() * 100000);
-      await pool.query("INSERT INTO accounts (id, email) OVERRIDING SYSTEM VALUE VALUES ($1, $2) ON CONFLICT (id) DO NOTHING", [strangerAccountId, `player-${strangerAccountId}@test.local`]);
+      await pool.query("INSERT INTO accounts (id, email) OVERRIDING SYSTEM VALUE VALUES ($1, $2) ON CONFLICT (id) DO NOTHING", [strangerAccountId, `player-${strangerAccountId}@example.test`]);
       await bumpAccountsSequence(pool);
       await pool.query("INSERT INTO memberships (campaign_id, account_id, role) VALUES ($1, $2, 'player') ON CONFLICT DO NOTHING", [campaignId, strangerAccountId]);
       const { server, base } = await startServer({ ...deps, identity: identityAs(String(strangerAccountId)) });
@@ -148,7 +148,7 @@ test("DELETE all: removes every sample for the session, resets verification, lea
 test("GET .../rollcall includes a per-slot templated phrase that is not the old shared hardcoded line", async () => {
   const { pool, dir, campaign, campaignId, sessionId } = await setup();
   try {
-    await campaign.addCharacter(campaignId, "Борин", "", "Игрок А");
+    await campaign.addCharacter(campaignId, "Tobin Ash", "", "Alex");
     const store = new DiskObjectStore(dir);
     const rollcall = new RollcallManager(pool, store);
     const deps: Partial<ServerDeps> = { campaign, campaignsDir: dir, publicDir: path.resolve("public"), pool, rollcall };
@@ -157,10 +157,10 @@ test("GET .../rollcall includes a per-slot templated phrase that is not the old 
       const res = await fetch(`${base}/api/campaigns/${campaignId}/sessions/${sessionId}/rollcall`);
       assert.equal(res.status, 200);
       const body = await res.json();
-      const turSlot = body.characters.find((c: { name: string }) => c.name === "Борин");
+      const turSlot = body.characters.find((c: { name: string }) => c.name === "Tobin Ash");
       assert.ok(turSlot);
-      assert.match(turSlot.phrase, /Борин/);
-      assert.notEqual(turSlot.phrase, "Меня зовут Игрок А, я играю за Борина.");
+      assert.match(turSlot.phrase, /Tobin Ash/);
+      assert.notEqual(turSlot.phrase, "My name is Alex, I play Tobin.");
       const host = body.characters.find((c: { isHost?: boolean }) => c.isHost);
       assert.ok(host);
       assert.ok(host.phrase.split(/\s+/).length >= 5, "host phrase must be at least 5 words");

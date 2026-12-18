@@ -3,7 +3,7 @@ import { openRouterClient } from "../openrouter/client.js";
 
 export const EMBED_DIM = 1024;
 export const QUERY_PREFIX =
-  "Instruct: Найди заметки или фрагменты транскрипта кампании D&D, которые отвечают на вопрос мастера\nQuery: ";
+  "Instruct: Find campaign notes or transcript passages of a D&D campaign that answer the game master's question\nQuery: ";
 
 /**
  * Normalizes vector to the first `dim` dimensions using L2 norm.

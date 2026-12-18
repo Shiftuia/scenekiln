@@ -23,6 +23,7 @@ interface PhraseTemplates {
   withoutPlayer: (character: string) => string;
 }
 
+// Intentional Russian: the "ru" templates are the spoken check-in phrases for Russian-language campaigns.
 const TEMPLATES: Record<"ru" | "en", PhraseTemplates> = {
   ru: {
     host: "Я ведущий, и сегодня я рассказываю историю.",

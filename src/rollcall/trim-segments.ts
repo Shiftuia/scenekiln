@@ -5,7 +5,7 @@ export interface RollcallIntro {
   /** Roster character id this sample was recorded for. */
   characterId: string;
   characterName: string;
-  /** Alternate name(s) that count as a match in the self-intro text (today: the character's playerName, when set) — a self-intro says "я играю за <Борина>" or similar, naming the CHARACTER, but a diarized segment can also carry the speaking player's own name; matching either is deliberately permissive since a false negative (falls back to null) costs nothing but a missed match costs a mislabeled speaker for the whole chunk. */
+  /** Alternate name(s) that count as a match in the self-intro text (today: the character's playerName, when set) — a self-intro says "I play <Tobin>" or similar, naming the CHARACTER, but a diarized segment can also carry the speaking player's own name; matching either is deliberately permissive since a false negative (falls back to null) costs nothing but a missed match costs a mislabeled speaker for the whole chunk. */
   aliases?: string[];
   /** Whether this intro represents the game master / host slot (§3). */
   isHost?: boolean;

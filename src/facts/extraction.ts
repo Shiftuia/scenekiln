@@ -189,8 +189,9 @@ function renderRelevantExistingEdges(graph: CampaignGraph, proposals: MapProposa
     .join("\n");
 }
 
-/** True when a character's name/alias (case-insensitive, ё/е folded) matches a campaign party-member name — the deterministic pc/npc split (fact-extraction-analysis.md §3): the model never sees or sets this field. */
+/** True when a character's name/alias (case-insensitive, Russian ё/е folded) matches a campaign party-member name — the deterministic pc/npc split (fact-extraction-analysis.md §3): the model never sees or sets this field. */
 function matchesRoster(name: string, aliases: string[], roster: string[]): boolean {
+  // Russian transcripts spell the same name with ё or е interchangeably; fold so roster matching ignores it.
   const fold = (s: string) => s.trim().toLowerCase().replace(/ё/g, "е");
   const rosterFolded = roster.map(fold);
   return [name, ...aliases].some((candidate) => rosterFolded.includes(fold(candidate)));
@@ -199,8 +200,8 @@ function matchesRoster(name: string, aliases: string[], roster: string[]): boole
 /**
  * Rejects an edge whose endpoint types make the relation semantically backwards or
  * impossible — a reduce-step mistake, not something the schema alone can catch.
- * The 2026-09-25 graph had mutual "Дуэргары member_of Речной Певец" (a faction member_of
- * a character, backwards) alongside "fought" against an unwielded place). Unknown endpoint
+ * Real graphs have shown mutual "Lantern Guild member_of Old Harl" (a faction member_of
+ * a character, backwards) alongside "fought" against a place. Unknown endpoint
  * types (not yet in typeById — shouldn't happen once rescueDangling always mints a typed
  * node, but a defensive true rather than a silent reject) pass through unchecked.
  */
@@ -213,21 +214,22 @@ function endpointTypesValid(type: string, fromType: FactNode["type"] | undefined
 
 /**
  * Normalizes a tempName/entity label before comparing it against another one
- * — case, ё/е, and `_`-vs-space are all cosmetic variance the model
+ * — case, Russian ё/е, and `_`-vs-space are all cosmetic variance the model
  * introduces between listing a node's tempName and referencing it from an
  * edge's fromTempName/toTempName within the SAME response (e.g. tempName
  * "cloudhaven_port" in "nodes" vs an edge referencing "Cloudhaven Port"). Folding
  * both sides before the lookup is what makes `tempNameToId` resilient to
  * that instead of silently dropping the edge as dangling (49/59 dropped
- * edges on 2026-09-25 were exactly this.
+ * edges in one real session were exactly this).
  */
 export function foldLabel(s: string): string {
+  // ё/е folding is intentional: Russian transcripts use the two spellings interchangeably.
   return s.trim().toLowerCase().replace(/ё/g, "е").replace(/[\s_]+/g, " ");
 }
 
 /**
  * Reduce step: one LLM call that resolves this session's proposed entities
- * against the campaign's existing roster (coreference — Борин / он / воин is
+ * against the campaign's existing roster (coreference — "Mira" / "she" / "the ranger" is
  * one node) and turns temp-named edges into real node-id edges. Returns
  * brand-new FactNodes and FactEdges ready to append to the graph
  * (CampaignGraphManager.merge never mutates existing nodes in place).
@@ -310,11 +312,11 @@ Resolve coreference against the existing graph and respond with the JSON object 
   const now = new Date().toISOString();
   const tempNameToId = new Map<string, string>();
   // Fallback index keyed by each listed node's display name/aliases (folded), for edges that
-  // reference a node by its "name" instead of its "tempName" — the cross-language drift seen on
-  // 2026-09-25 (tempName "cloudhaven_city" vs. edge referencing "Облачная Гавань"), which foldLabel alone
+  // reference a node by its "name" instead of its "tempName" — the cross-language drift seen in
+  // a real session (tempName "greywater_port" vs. an edge referencing a localized display name), which foldLabel alone
   // cannot bridge since the two strings share no characters. A Set per key (not a single id)
   // because two distinct listed nodes can share a display name (e.g. two taverns both called
-  // "Таверна") — falling back to a name match is only safe when it's unambiguous.
+  // "The Tavern") — falling back to a name match is only safe when it's unambiguous.
   const nameFoldToIds = new Map<string, Set<string>>();
   const indexByName = (id: string, name: string, aliases: string[]) => {
     for (const label of [name, ...aliases]) {
@@ -344,7 +346,7 @@ Resolve coreference against the existing graph and respond with the JSON object 
       // mid-sentence). Only for an EXPLICIT model match,
       // never inferred from a name/label collision alone — two different
       // entities can share a display name (e.g. two taverns both called
-      // "Таверна"), and coreference is the reducer's call to make, not a
+      // "The Tavern"), and coreference is the reducer's call to make, not a
       // fold-and-guess.
       if (n.description.trim() && n.description.trim() !== matched.description.trim()) {
         nodeUpdates.push({ nodeId: matched.id, description: n.description.trim() });
@@ -469,8 +471,8 @@ Resolve coreference against the existing graph and respond with the JSON object 
       continue;
     }
     // Endpoint-type validation for relation types whose semantics are nonsensical on the wrong
-    // kind of node (the 2026-09-25 graph has mutual "Дуэргары member_of
-    // Речной Певец" and "fought" against a place, both reduce-step mis-typings). Only the two types
+    // kind of node (real graphs have shown mutual "Lantern Guild member_of
+    // Old Harl" and "fought" against a place, both reduce-step mis-typings). Only the two types
     // flagged in practice are checked — a general endpoint-type table per FACT_EDGE_TYPES
     // would reject edges the prompt never actually gets wrong, with no evidence to size it.
     const { type, description } = normalizeFactEdgeType(e.type, e.description);
@@ -547,7 +549,7 @@ function splitByChunk(proposals: MapProposal[], relations: MapRelation[]): [{ pr
  * both against the same stale snapshot). Bottoms out — and rethrows — once
  * a single chunk's own batch still overflows, or after MAX_SPLIT_DEPTH
  * halvings, rather than recursing forever (fact-extraction-analysis.md §4:
- * "глубина не больше 3").
+ * "depth no greater than 3").
  */
 const MAX_SPLIT_DEPTH = 3;
 
@@ -587,7 +589,7 @@ async function reduceWithOverflowRecovery(
  * Groups proposals/relations into fixed-size batches of whole chunks (never splitting one
  * chunk's own facts across batches), preserving chunk order. A large session's reduce step —
  * asked to resolve coreference for an entire session's worth of proposals in one call — is the
- * dominant loss point in practice: on the 2026-09-25 session, one reduce call given 123
+ * dominant loss point in practice: in one real session, one reduce call given 123
  * proposed entities / 218 proposed relations from 38 chunks returned only 20/6, silently
  * dropping the rest rather than truncating visibly (fact-extraction-analysis.md hypothesis,
  * confirmed via fact_extraction_calls). Capping each reduce call at CHUNKS_PER_REDUCE_BATCH

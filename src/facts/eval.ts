@@ -7,6 +7,7 @@ export interface GoldenSet {
   merges?: { id: string; canonical: string; variants: string }[];
 }
 
+// ё/е folding is intentional: Russian node names and aliases use the two spellings interchangeably.
 const normalize = (name: string) => name.normalize("NFKC").trim().toLocaleLowerCase().replace(/ё/g, "е").replace(/[\s-]+/g, " ");
 
 /** Builds the golden set's name/alias -> node-id lookup once, shared by evaluateFacts (final graph) and evaluateStageRecall (story/map intermediate output) so both measure recall against the identical vocabulary. */
@@ -18,9 +19,9 @@ function canonicalResolver(golden: GoldenSet): (name: string) => string | undefi
   return (name: string) => names.get(normalize(name));
 }
 
-/** Golden edge endpoints with "@party" expanded to the three PCs — the one list both evaluateFacts and evaluateStageRecall walk over. */
+/** Golden edge endpoints with "@party" expanded to the three PCs (golden node ids P1..P3) — the one list both evaluateFacts and evaluateStageRecall walk over. */
 function expandPartyEdges<T extends { from: string }>(edges: T[]): T[] {
-  return edges.flatMap((edge) => (edge.from === "@party" ? ["У1", "У2", "У3"].map((from) => ({ ...edge, from })) : [edge]));
+  return edges.flatMap((edge) => (edge.from === "@party" ? ["P1", "P2", "P3"].map((from) => ({ ...edge, from })) : [edge]));
 }
 
 export function evaluateFacts(graph: CampaignGraph, golden: GoldenSet) {

@@ -34,10 +34,13 @@ if [ "$status" != "healthy" ]; then
     exit 1
 fi
 
-echo "[deploy] Probing Traefik routes (LAN basic-auth baseline must hold)..."
-hs_code=$(curl -sk -o /dev/null -w '%{http_code}' -H 'Host: scenekiln.homeserver.local' http://127.0.0.1/health)
-tc_code=$(curl -sk -o /dev/null -w '%{http_code}' -H 'Host: scenekiln.thinkcentre.local' http://127.0.0.1/health)
-echo "scenekiln.homeserver.local /health: ${hs_code}"
-echo "scenekiln.thinkcentre.local /health: ${tc_code}"
+# Optional Traefik probe: DEPLOY_PROBE_HOSTS="host-a host-b" (space-separated Host headers).
+if [ -n "${DEPLOY_PROBE_HOSTS:-}" ]; then
+    echo "[deploy] Probing Traefik routes (LAN basic-auth baseline must hold)..."
+    for probe_host in $DEPLOY_PROBE_HOSTS; do
+        code=$(curl -sk -o /dev/null -w '%{http_code}' -H "Host: ${probe_host}" http://127.0.0.1/health)
+        echo "${probe_host} /health: ${code}"
+    done
+fi
 
 echo "[deploy] scenekiln deployed successfully."

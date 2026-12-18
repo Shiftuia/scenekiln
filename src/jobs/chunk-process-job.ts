@@ -45,7 +45,7 @@ export interface ChunkProcessDeps {
  * *different* chunks of the *same* session — see session-lock.ts's doc
  * comment for why the queue's own singleton policy isn't enough by itself).
  *
- * First-cut scope (the project decision, 2026-09-25 card comment thread):
+ * First-cut scope (the project decision, card comment thread):
  * `chunk.process` was restricted to the `ROLE=all` self-host process only,
  * since audio files were read from local disk by `chunk-processor.ts` and
  * that wasn't yet pod-portable (S15 in the ADR's state inventory). Card 6

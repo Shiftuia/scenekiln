@@ -123,7 +123,7 @@ export function validateRollcall(slots: RollcallSlot[], segments: RollcallSegmen
     const isDuplicate = !slot.isHost && duplicateCharacterNames.has(normalize(slot.characterName));
 
     if (slot.isHost) {
-      // Host: check for "ведущ", "мастер", host's character name, or player name
+      // Host: check for the Russian host cues ("ведущ" = host, "мастер" = game master), host's character name, or player name
       const hostMatched =
         containsWord(combinedText, "ведущ") ||
         containsWord(combinedText, "мастер") ||
@@ -197,13 +197,14 @@ export function validateRollcall(slots: RollcallSlot[], segments: RollcallSegmen
   }
 
   // Check for unknown names: informative hint only, not an error
-  // Look for patterns like "меня зовут X" or "я X"
+  // Look for Russian self-intro patterns like "меня зовут X" ("my name is X") or "я X" ("I am X").
+  // Intentional Russian: the self-intro cues are language-specific and must stay in Cyrillic.
   for (const { slot, combinedText } of slotData) {
     const match = combinedText.match(/(?:меня зовут|я)\s+([А-Яа-яA-Za-z]+)/i);
     if (match) {
       const spokenName = match[1];
       const normSpoken = normalize(spokenName);
-      // Skip common grammatical words
+      // Skip common grammatical words (Russian: host, game master, "here", "I play", "as")
       const ignoreWords = new Set(["ведущий", "ведущая", "мастер", "тут", "здесь", "играю", "за"]);
       if (!ignoreWords.has(normSpoken)) {
         const matchesAnyCharacter = slots.some((s) => containsWord(s.characterName, spokenName));

@@ -230,7 +230,7 @@ test("Playwright E2E: navigation, fact graph, recording with fake mic, 375px res
     const page = await context.newPage();
 
     // -------------------------------------------------------------------------
-    // Сценарий 1: Навигация по вкладкам (Facts, Journey, Session, Settings)
+    // Scenario 1: Tab navigation (Facts, Journey, Session, Settings)
     // -------------------------------------------------------------------------
     await page.goto(`${base}/app/session`);
     await page.waitForSelector("nav");
@@ -261,7 +261,7 @@ test("Playwright E2E: navigation, fact graph, recording with fake mic, 375px res
     assert.match(selectText, /Phandelver Expedition/, "Session tab shows active campaign");
 
     // -------------------------------------------------------------------------
-    // Сценарий 2: Граф: клик по узлу открывает панель деталей, клик по связи переходит к другому узлу
+    // Scenario 2: Graph: clicking a node opens the detail panel, clicking an edge moves to the other node
     // -------------------------------------------------------------------------
     await page.click('nav a[href="/app/facts"]');
     await page.waitForURL("**/app/facts");
@@ -287,7 +287,7 @@ test("Playwright E2E: navigation, fact graph, recording with fake mic, 375px res
     assert.ok(await page.locator('h2:has-text("Silver Sword")').isVisible(), "Detail panel transitioned to Silver Sword node");
 
     // -------------------------------------------------------------------------
-    // Сценарий 3: Сессия: запись на фейковом микрофоне, появление чанка
+    // Scenario 3: Session: recording on a fake microphone, a chunk appears
     // -------------------------------------------------------------------------
     await page.click('nav a[href="/app/session"]');
     await page.waitForURL("**/app/session");
@@ -331,7 +331,7 @@ test("Playwright E2E: navigation, fact graph, recording with fake mic, 375px res
     await page.waitForSelector("text=○ Not recording", { timeout: 5000 });
 
     // -------------------------------------------------------------------------
-    // Сценарий 4: Адаптивность: проверка отсутствия горизонтального скролла на 375px
+    // Scenario 4: Responsive layout: no horizontal scroll at 375px
     // -------------------------------------------------------------------------
     await page.setViewportSize({ width: 375, height: 667 });
 
@@ -375,7 +375,7 @@ test("Playwright E2E: navigation, fact graph, recording with fake mic, 375px res
     }
 
     // -------------------------------------------------------------------------
-    // Сценарий 5: Удаление с подтверждением (Account deletion)
+    // Scenario 5: Deletion with confirmation (Account deletion)
     // -------------------------------------------------------------------------
     await page.setViewportSize({ width: 1280, height: 800 });
     // SettingsTab/App.tsx read deploymentMode from GET /api/edition (config
@@ -412,7 +412,7 @@ test("Playwright E2E: navigation, fact graph, recording with fake mic, 375px res
     config.deploymentMode = originalDeploymentMode;
 
     // -------------------------------------------------------------------------
-    // Сценарий 6: /how-to-start scaffold, links from landing footer and React app
+    // Scenario 6: /how-to-start scaffold, links from landing footer and React app
     // -------------------------------------------------------------------------
     // 1. Landing footer link check & navigation
     await page.goto(`${base}/`);
@@ -480,7 +480,7 @@ test("Playwright E2E: navigation, fact graph, recording with fake mic, 375px res
     await popup.close();
 
     // -------------------------------------------------------------------------
-    // Сценарий 7: /features overview page, links from landing, how-to-start, and React app
+    // Scenario 7: /features overview page, links from landing, how-to-start, and React app
     // -------------------------------------------------------------------------
     // 1. Landing header link check & navigation to /features
     await page.goto(`${base}/`);

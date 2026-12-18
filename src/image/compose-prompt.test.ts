@@ -4,16 +4,16 @@ import { composeImagePrompt, focalCharacters, namesMatch, resolvePresent, type C
 import type { CharacterAction } from "../types.js";
 
 const ROSTER: ComposeCharacter[] = [
-  { name: "Борин Медный", visual: "Dwarf man, stocky, waist-length braided auburn beard, fur mantle, greatsword on his back", anchor: "the stocky dwarf man", photoLocation: "in the centre of the photo" },
-  { name: "Искра Светлая", visual: "Half-elf woman, tall, dark hair in a low bun, black leather armour, longbow and quiver", anchor: "the tall half-elf woman", photoLocation: "on the right of the photo" },
-  { name: "Лира Звёздная", visual: "Elf woman, dark green hooded cloak, gnarled wooden staff", anchor: "the elf woman in a hooded cloak" },
-  { name: "Ведущий", visual: "Not depicted; no fixed appearance." },
+  { name: "Mira Thornfield", visual: "Dwarf man, stocky, waist-length braided auburn beard, fur mantle, greatsword on his back", anchor: "the stocky dwarf man", photoLocation: "in the centre of the photo" },
+  { name: "Tobin Ash", visual: "Half-elf woman, tall, dark hair in a low bun, black leather armour, longbow and quiver", anchor: "the tall half-elf woman", photoLocation: "on the right of the photo" },
+  { name: "Sela Vane", visual: "Elf woman, dark green hooded cloak, gnarled wooden staff", anchor: "the elf woman in a hooded cloak" },
+  { name: "Game Master", visual: "Not depicted; no fixed appearance." },
 ];
 
 const ACTIONS: CharacterAction[] = [
-  { name: "Борин Медный", action: "wades knee-deep, sword raised over his head", position: "left" },
-  { name: "Искра Светлая", action: "scans the far bank", position: "right" },
-  { name: "Лира Звёздная", action: "prowls ahead through the shallows", form: "a large tiger", position: "background" },
+  { name: "Mira Thornfield", action: "wades knee-deep, sword raised over his head", position: "left" },
+  { name: "Tobin Ash", action: "scans the far bank", position: "right" },
+  { name: "Sela Vane", action: "prowls ahead through the shallows", form: "a large tiger", position: "background" },
 ];
 
 test("world anchor and scene open the prompt, style is appended last, no roster name ever appears", () => {
@@ -66,9 +66,9 @@ test("focal character bound to a personal reference image: anchor + \"image N\",
   const prompt = composeImagePrompt({
     scene: "S.",
     roster: ROSTER,
-    presentNames: ["Борин Медный", "Искра Светлая"],
+    presentNames: ["Mira Thornfield", "Tobin Ash"],
     characterActions: ACTIONS,
-    references: [{ kind: "character", name: "Борин Медный" }, { kind: "character", name: "Искра Светлая" }],
+    references: [{ kind: "character", name: "Mira Thornfield" }, { kind: "character", name: "Tobin Ash" }],
   });
   assert.match(prompt, /On the left, the stocky dwarf man \(image 1\)/);
   assert.match(prompt, /Keep face, build and costume exactly as in image 1\./);
@@ -81,8 +81,8 @@ test("focal character with no personal reference falls back to the written visua
   const prompt = composeImagePrompt({
     scene: "S.",
     roster: ROSTER,
-    presentNames: ["Лира Звёздная"],
-    characterActions: [{ name: "Лира Звёздная", action: "prowls ahead", position: "center" }],
+    presentNames: ["Sela Vane"],
+    characterActions: [{ name: "Sela Vane", action: "prowls ahead", position: "center" }],
   });
   assert.match(prompt, /On the center: Elf woman, dark green hooded cloak, gnarled wooden staff\. Prowls ahead\./);
   assert.doesNotMatch(prompt, /image \d/);
@@ -91,9 +91,9 @@ test("focal character with no personal reference falls back to the written visua
 test("non-humanoid form is stated for a focal character but never suppresses the position slot", () => {
   const prompt = composeImagePrompt({
     scene: "S.",
-    roster: [{ name: "Лира", visual: "Elf woman." }],
-    presentNames: ["Лира"],
-    characterActions: [{ name: "Лира", action: "leaps", form: "a large tiger", position: "left" }],
+    roster: [{ name: "Sela", visual: "Elf woman." }],
+    presentNames: ["Sela"],
+    characterActions: [{ name: "Sela", action: "leaps", form: "a large tiger", position: "left" }],
   });
   assert.match(prompt, /On the left: Elf woman\. Currently in the form of a large tiger \(not their usual body\)\. Leaps\./);
 });
@@ -102,8 +102,8 @@ test("group photo reference: location-hint disclaimer appears only when a focal 
   const withHint = composeImagePrompt({
     scene: "S.",
     roster: ROSTER,
-    presentNames: ["Борин Медный"],
-    characterActions: [{ name: "Борин Медный", action: "waits", position: "center" }],
+    presentNames: ["Mira Thornfield"],
+    characterActions: [{ name: "Mira Thornfield", action: "waits", position: "center" }],
     references: [{ kind: "group" }],
   });
   assert.match(withHint, /These locations describe the reference photo only/);
@@ -127,13 +127,13 @@ test("empty roster and empty scene retain the mandatory world anchor and optiona
 });
 
 test("namesMatch / resolvePresent are case-insensitive, prefix- and substring-tolerant, and never match on short tokens", () => {
-  assert.ok(namesMatch("борин МЕДНЫЙ", "Борин Медный"));
-  assert.ok(namesMatch("Борин", "Борин Медный"));
-  assert.ok(namesMatch("Искра", "Искра Светлая"));
-  assert.ok(!namesMatch("Ли", "Искра Светлая"));
-  assert.ok(!namesMatch("Ведущий", "Искра Светлая"));
+  assert.ok(namesMatch("MIRA thornfield", "Mira Thornfield"));
+  assert.ok(namesMatch("Mira", "Mira Thornfield"));
+  assert.ok(namesMatch("Tobin", "Tobin Ash"));
+  assert.ok(!namesMatch("To", "Tobin Ash"));
+  assert.ok(!namesMatch("Game Master", "Tobin Ash"));
   assert.deepEqual(resolvePresent(ROSTER, undefined).map((c) => c.name), ROSTER.map((c) => c.name));
-  assert.deepEqual(resolvePresent(ROSTER, ["Лира"]).map((c) => c.name), ["Лира Звёздная"]);
+  assert.deepEqual(resolvePresent(ROSTER, ["Sela"]).map((c) => c.name), ["Sela Vane"]);
 });
 
 test("focalCharacters: max undefined (flag off) keeps every non-background character; max=2 (flag on) re-caps even if more raw actions carry a position", () => {

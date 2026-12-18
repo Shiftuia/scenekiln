@@ -37,13 +37,13 @@ test("Knowledge v2 endpoints: core with sources, citations fragment, notes list,
   const edition = createEdition("hosted", billing);
 
   const campaignMgr = new CampaignManager(pool, dir);
-  const campaign = await campaignMgr.createCampaign("Кампания Северных Земель", undefined, ownerId);
+  const campaign = await campaignMgr.createCampaign("The Lantern Road", undefined, ownerId);
   const campaignId = campaign.id;
 
   // Insert session
   const sessRes = await pool.query<{ id: number }>(
     `INSERT INTO game_sessions (campaign_id, slug, name, chunk_duration_seconds, lifecycle)
-     VALUES ($1, 'session-1', 'Первая сессия', 300, 'ENDED')
+     VALUES ($1, 'session-1', 'First session', 300, 'ENDED')
      RETURNING id`,
     [campaignId],
   );
@@ -52,7 +52,7 @@ test("Knowledge v2 endpoints: core with sources, citations fragment, notes list,
   // Insert session_notes
   const notesRes = await pool.query<{ id: string }>(
     `INSERT INTO session_notes (campaign_id, session_id, model, prompt_version, status, metrics, cost_micros)
-     VALUES ($1, $2, 'test-model', 'k2-v1', 'done', '{"quotes_total": 5, "quotes_verified": 4}'::jsonb, 24000)
+     VALUES ($1, $2, 'test-model', 'k2-v2', 'done', '{"quotes_total": 5, "quotes_verified": 4}'::jsonb, 24000)
      RETURNING id`,
     [campaignId, sessionId],
   );
@@ -61,7 +61,7 @@ test("Knowledge v2 endpoints: core with sources, citations fragment, notes list,
   // Insert note_records
   const noteRecRes = await pool.query<{ id: string }>(
     `INSERT INTO note_records (campaign_id, session_id, notes_id, kind, key, text, quotes)
-     VALUES ($1, $2, $3, 'entity', 'варвар торвальд', 'Торвальд — вождь северного племени.', '[{"chunk": 1, "text": "Я Торвальд, вождь"}]'::jsonb)
+     VALUES ($1, $2, $3, 'entity', 'old harl', 'Old Harl is the chieftain of the northern tribe.', '[{"chunk": 1, "text": "I am Old Harl, the chieftain"}]'::jsonb)
      RETURNING id`,
     [campaignId, sessionId, notesId],
   );
@@ -71,17 +71,17 @@ test("Knowledge v2 endpoints: core with sources, citations fragment, notes list,
   const coreEntity = await insertCoreEntity(pool, {
     campaign_id: campaignId,
     kind: "npc",
-    canonical_name: "Торвальд",
-    aliases: ["Вождь"],
-    summary: "Вождь северного племени.",
-    current_status: "жив",
+    canonical_name: "Old Harl",
+    aliases: ["Chieftain"],
+    summary: "Chieftain of the northern tribe.",
+    current_status: "alive",
   });
   await linkCoreEntitySource(pool, coreEntity.id, noteRecId);
 
   // Insert knowledge_chunks for citation lookup
   const chunkRes = await pool.query<{ id: string }>(
     `INSERT INTO knowledge_chunks (campaign_id, session_id, source, source_id, chunk_index, text)
-     VALUES ($1, $2, 'transcript', 'chunk-14', 14, 'Мы вошли в древнюю гробницу и увидели Торвальда.')
+     VALUES ($1, $2, 'transcript', 'chunk-14', 14, 'We entered the ancient tomb and saw Old Harl.')
      RETURNING id`,
     [campaignId, sessionId],
   );
@@ -128,12 +128,12 @@ test("Knowledge v2 endpoints: core with sources, citations fragment, notes list,
     const coreJson = await coreRes.json() as any;
     assert.equal(coreJson.ok, true);
     assert.ok(Array.isArray(coreJson.entities));
-    const thorvald = coreJson.entities.find((e: any) => e.canonical_name === "Торвальд");
-    assert.ok(thorvald);
-    assert.ok(Array.isArray(thorvald.sources));
-    assert.equal(thorvald.sources.length, 1);
-    assert.equal(thorvald.sources[0].id, noteRecId);
-    assert.equal(thorvald.sources[0].sessionId, sessionId);
+    const harl = coreJson.entities.find((e: any) => e.canonical_name === "Old Harl");
+    assert.ok(harl);
+    assert.ok(Array.isArray(harl.sources));
+    assert.equal(harl.sources.length, 1);
+    assert.equal(harl.sources[0].id, noteRecId);
+    assert.equal(harl.sources[0].sessionId, sessionId);
 
     // 2. GET /citations/:id -> returns citation passage
     const citRes = await fetch(`${base}/citations/${citationChunkId}`, {
@@ -145,7 +145,7 @@ test("Knowledge v2 endpoints: core with sources, citations fragment, notes list,
     assert.equal(citJson.citation.kind, "passage");
     assert.equal(citJson.citation.sessionId, sessionId);
     assert.equal(citJson.citation.chunkIndex, 14);
-    assert.match(citJson.citation.text, /Торвальда/);
+    assert.match(citJson.citation.text, /Old Harl/);
 
     // 3. GET /notes -> returns session notes list
     const notesListRes = await fetch(`${base}/notes`, {
@@ -225,7 +225,7 @@ test("GET /core returns ALL entities for the UI even when the campaign exceeds t
   const edition = createEdition("hosted", billing);
 
   const campaignMgr = new CampaignManager(pool, dir);
-  const campaign = await campaignMgr.createCampaign("Переполненная кампания", undefined, ownerId);
+  const campaign = await campaignMgr.createCampaign("Crowded campaign", undefined, ownerId);
   const campaignId = campaign.id;
 
   // Seed more entities than fit into a small token budget.
@@ -237,8 +237,8 @@ test("GET /core returns ALL entities for the UI even when the campaign exceeds t
       await insertCoreEntity(pool, {
         campaign_id: campaignId,
         kind: "npc",
-        canonical_name: `Житель ${i}`,
-        summary: `Второстепенный персонаж номер ${i}, упомянутый в одной из сессий кампании.`,
+        canonical_name: `Villager ${i}`,
+        summary: `Minor character number ${i}, mentioned in one of the campaign sessions.`,
         sessions_count: i % 5 + 1,
         mention_count: i,
       });

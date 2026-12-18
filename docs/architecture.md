@@ -339,7 +339,7 @@ not replayed as if they carry quality data.
 — both chunk-detail API routes (`/api/campaigns/:campaignId/chunks/:id` and
 the persisted-session variant) redact anything else to `null` server-side (not
 left to a client to enforce), and the control UI falls back to the neutral
-"Игрок ?" label for a `null`/non-high entry.
+"Player ?" label for a `null`/non-high entry.
 
 **Voice check-in storage** (`src/rollcall/rollcall-manager.ts`, migration
 0043 `rollcall_samples`): one sample per `(session, character)`, audio bytes
@@ -364,7 +364,7 @@ The GET rollcall status route returns these alongside the usual status so the
 UI can show a warning if a different mic is active (detected client-side by
 comparing the current `deviceId` against the stored one). Post-rollcall
 verification state (`rollcall_verified` / `rollcall_verification_problems`)
-is also stored on the session row (§5а stub — populated externally or via a
+is also stored on the session row (§5a stub — populated externally or via a
 future `/verify` route).
 
 **API** (`src/server/server.ts`, all under
@@ -390,7 +390,7 @@ Moved out of the legacy `public/control/index.html` page
 (that page is redirected away from and no longer shown to users).
 
 Two more indicators layer onto that block, both read-only / informational
-(§4, §3, §4а):
+(§4, §3, §4a):
 - **Different-microphone warning**: `RecordingEngine` now tracks
   `currentDeviceId` (set from `MediaStreamTrack.getSettings().deviceId` when
   `getUserMedia` succeeds, cleared on stop), passed down through
@@ -408,7 +408,7 @@ Two more indicators layer onto that block, both read-only / informational
   of 3), alongside the pre-existing `rollcallMinCoverage`/
   `rollcallMaxExtraSpeakers` settings used by the quality check itself.
 
-### Реестр фич (feature registry)
+### Feature registry
 
 A short chronological log of user-facing features, by kanban card id, for
 anyone trying to find where a feature lives without grepping card ids
@@ -482,7 +482,7 @@ files under `prompts/` (`version: N` header, stamped onto every analysis).
    temperature 0.5) — runs only when `generate_image` is true. Input: the
    analyst's `current_scene` plus the present characters (form / condition /
    current action) and the campaign style hint. It **never sees the
-   transcript**, so words like "весь в кровище" cannot be copied into the
+   transcript**, so words like "covered in blood" cannot be copied into the
    image prompt; its short system prompt is mostly content-safety rules.
    Output (`analysis.visual`): `shot`, `environment`, `lighting_mood`,
    `characters[{name, action, pose, form}]`, optional `focal_element`.
@@ -585,8 +585,8 @@ every character looks the same from one picture to the next:
    plus its current `form` (e.g. a wild-shaped druid) and `action` from the
    analysis's `character_actions[]`.
 4. A closing instruction that explains the attached group photo, listing
-   each character's free-text photo-location hint (e.g. `Борин — in the
-   centre; Искра — second from left, red cloak`), plus a disclaimer that the
+   each character's free-text photo-location hint (e.g. `Mira Thornfield — in the
+   centre; Tobin Ash — second from left, red cloak`), plus a disclaimer that the
    hints describe the reference photo only and must not be reproduced in the
    new scene: `keep these identities, do not add or remove party members`.
    Characters with no hint get no location claim. When separate

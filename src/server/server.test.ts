@@ -561,7 +561,7 @@ test("F18: read-only session inspector endpoints expose chunk list/detail for a 
   await session.flush();
   await pool.query(
     `UPDATE chunks SET analysis = jsonb_set(analysis, '{story}', $1::jsonb) WHERE session_id = $2 AND index = 0`,
-    [JSON.stringify({ events: [{ who: ["Борин"], target: "Искра", evidence: { quote: "Передаю кольцо Искре", timecode: "00:01" }, action: "передал кольцо" }] }), session.dbSessionId],
+    [JSON.stringify({ events: [{ who: ["Tobin"], target: "Mira", evidence: { quote: "I hand the ring to Mira", timecode: "00:01" }, action: "handed over the ring" }] }), session.dbSessionId],
   );
 
   // Deactivate the session in memory (simulating "some other session is now active")
@@ -584,7 +584,7 @@ test("F18: read-only session inspector endpoints expose chunk list/detail for a 
     assert.equal(list.chunks[0].id, "chunk-001");
     assert.equal(list.chunks[0].status, "DONE");
     assert.equal(list.chunks[0].reason, "no visual change");
-    assert.deepEqual(list.chunks[0].evidence, [{ who: ["Борин"], target: "Искра", evidence: { quote: "Передаю кольцо Искре", timecode: "00:01" } }]);
+    assert.deepEqual(list.chunks[0].evidence, [{ who: ["Tobin"], target: "Mira", evidence: { quote: "I hand the ring to Mira", timecode: "00:01" } }]);
     assert.equal(list.chunks[0].analysis, undefined, "the list must not expose full analysis");
 
     const detailRes = await fetch(`${base}/api/campaigns/${CAMPAIGN}/sessions/${sessionId}/chunks/chunk-001`);
@@ -825,13 +825,13 @@ test("recap API triggers once, persists Russian narration/audio, exposes a manif
   const dirs = await session.startNew(campaignId, 10, { language: "ru" });
   const sessionId = session.sessionId!;
   const chunk = session.createChunk(0, path.join(dirs.audio, "chunk-001.webm"));
-  session.updateChunk(chunk.id, { imagePath: path.join(dirs.images, "chunk-001.png"), recapCaption: "Герои вошли в древний зал.", status: "DONE" });
+  session.updateChunk(chunk.id, { imagePath: path.join(dirs.images, "chunk-001.png"), recapCaption: "The heroes entered the ancient hall.", status: "DONE" });
   await session.flush();
   let syntheses = 0;
   const recap = new RecapStore(pool, dir, {
     objectStore: new DiskObjectStore(dir),
     tts: { async synthesize() { syntheses++; return { audioBuffer: Buffer.from("fake-mp3"), mimeType: "audio/mpeg", model: "primary" }; } },
-    scriptSource: { async build() { return { script: "Герои вошли в древний зал.", segments: [{ chunkId: chunk.id, text: "Герои вошли в древний зал.", imagePath: path.join(dirs.images, "chunk-001.png") }] }; } },
+    scriptSource: { async build() { return { script: "The heroes entered the ancient hall.", segments: [{ chunkId: chunk.id, text: "The heroes entered the ancient hall.", imagePath: path.join(dirs.images, "chunk-001.png") }] }; } },
     ttsVoice: "rex", maxScriptChars: 4000, languageDefault: "ru", probeAudioDuration: async () => 3,
   }, { minImages: 1, captionCoverageMin: 0.5 });
   const app = createServer({ pool, campaignsDir: dir, publicDir: path.resolve("public"), recap } as unknown as ServerDeps);
@@ -849,7 +849,7 @@ test("recap API triggers once, persists Russian narration/audio, exposes a manif
     assert.equal(manifest.status, "READY");
     assert.equal(manifest.audioUrl, undefined, "per-segment recaps have no shared whole-recap audio file");
     assert.equal(manifest.slides?.length, 1);
-    assert.equal(manifest.slides![0].caption, "Герои вошли в древний зал.");
+    assert.equal(manifest.slides![0].caption, "The heroes entered the ancient hall.");
     assert.equal(manifest.slides![0].imageUrl, `/media/${campaignId}/sessions/${sessionId}/images/chunk-001.png`);
     assert.equal(manifest.slides![0].startMs, 0);
     assert.equal(manifest.slides![0].durationMs, 3000);
@@ -931,7 +931,7 @@ test("graph edit API: create/patch/delete node and edge through the real routes,
 
     const nodeRes = await fetch(`${base}/nodes`, {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: "Гвен", type: "character", description: "a bard" }),
+      body: JSON.stringify({ name: "Gwen", type: "character", description: "a bard" }),
     });
     assert.equal(nodeRes.status, 201);
     const node = await nodeRes.json() as { id: string; version: number; origin: string };

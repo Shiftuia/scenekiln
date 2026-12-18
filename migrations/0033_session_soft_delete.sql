@@ -1,5 +1,5 @@
--- Soft-delete for game_sessions (card: "мягкое удаление сессии, корзина 30
--- дней"). deleted_at gates every read path that lists/serves a session;
+-- Soft-delete for game_sessions (card: soft-delete a session, with a 30-day
+-- trash). deleted_at gates every read path that lists/serves a session;
 -- deleted_by is a free-text label (account email, or 'self-host') since
 -- there's no FK-safe identity to point at post account-deletion.
 ALTER TABLE game_sessions

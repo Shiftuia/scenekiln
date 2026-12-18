@@ -194,7 +194,7 @@ export class RecordingController {
     this.segmentStartedAt = Date.now();
     session.setPausedAt(undefined);
     session.setStatus("RECORDING");
-    // Card 4 step 5: a resume (manual or from the "Продолжить" auto-pause
+    // Card 4 step 5: a resume (manual or from the "Continue" auto-pause
     // prompt) resets the silent/off-topic streak scan window — chunks from
     // before this point must never immediately re-trigger auto-pause.
     session.resumeAutoPauseScan();

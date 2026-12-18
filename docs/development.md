@@ -103,3 +103,18 @@ indicative only, not a guarantee:
   same rule is expected of new boundaries.
 - Every git-tracked test file must be reachable from an `npm test` glob
   (enforced by a test).
+
+## Publish hygiene
+
+`src/testing/publish-hygiene.ts` is the one owner of "what may not ship": Cyrillic
+text, home-network hostnames and private IPs, unshippable paths (local `data/`,
+`.env` files, `docker-compose.override.yml`, build output, audio) and secrets.
+`publish-hygiene.test.ts` runs it over `git ls-files` in `npm run test:unit`;
+the only exceptions are listed, with a reason each, in
+`src/testing/publish-hygiene-waivers.ts` (a waiver that matches nothing is an
+error). `npm run audit:publish -- --tree|--history` runs the same rules plus
+`gitleaks` over the tree or over every past blob and commit message and prints
+a report by commit, path and kind; secret values are never printed. It changes
+nothing: history rewrites and credential rotation are the owner's decision.
+`scripts/deploy.sh` probes extra Traefik hosts only when `DEPLOY_PROBE_HOSTS`
+(space-separated) is set.

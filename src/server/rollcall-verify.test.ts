@@ -50,8 +50,8 @@ test("GET /rollcall returns the host slot first (§3)", async () => {
   const pool = await testPool();
   const env = await bootServer(pool);
   try {
-    const camp = await env.campaign.createCampaign("Test Camp", "Дмитрий", SELF_HOST_OWNER_ID);
-    await env.campaign.addCharacter(camp.id, "Борин", "воин", "Игрок Г");
+    const camp = await env.campaign.createCampaign("Test Camp", "Alex", SELF_HOST_OWNER_ID);
+    await env.campaign.addCharacter(camp.id, "Tobin Ash", "warrior", "Taylor");
     const sessRes = await pool.query<{ id: number; slug: string }>(
       `INSERT INTO game_sessions (campaign_id, slug, name, chunk_duration_seconds) VALUES ($1, 's1', 'Session 1', 60) RETURNING id, slug`,
       [camp.id],
@@ -66,7 +66,7 @@ test("GET /rollcall returns the host slot first (§3)", async () => {
     assert.equal(data.characters[0].id, HOST_SLOT_ID);
     assert.equal(data.characters[0].isHost, true);
     assert.match(data.characters[0].name, /Host/);
-    assert.equal(data.characters[1].name, "Борин");
+    assert.equal(data.characters[1].name, "Tobin Ash");
   } finally {
     await env.close();
   }
@@ -76,7 +76,7 @@ test("POST /rollcall/verify with action: accept_partial sets verified: partial",
   const pool = await testPool();
   const env = await bootServer(pool);
   try {
-    const camp = await env.campaign.createCampaign("Test Camp 2", "Ведущий", SELF_HOST_OWNER_ID);
+    const camp = await env.campaign.createCampaign("Test Camp 2", "Alex", SELF_HOST_OWNER_ID);
     const sessRes = await pool.query<{ id: number; slug: string }>(
       `INSERT INTO game_sessions (campaign_id, slug, name, chunk_duration_seconds) VALUES ($1, 's2', 'Session 2', 60) RETURNING id, slug`,
       [camp.id],
@@ -105,7 +105,7 @@ test("POST /rollcall/verify without paid calls enabled returns unverified status
   const pool = await testPool();
   const env = await bootServer(pool);
   try {
-    const camp = await env.campaign.createCampaign("Test Camp 3", "Ведущий", SELF_HOST_OWNER_ID);
+    const camp = await env.campaign.createCampaign("Test Camp 3", "Alex", SELF_HOST_OWNER_ID);
     const sessRes = await pool.query<{ id: number; slug: string }>(
       `INSERT INTO game_sessions (campaign_id, slug, name, chunk_duration_seconds) VALUES ($1, 's3', 'Session 3', 60) RETURNING id, slug`,
       [camp.id],

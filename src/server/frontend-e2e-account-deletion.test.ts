@@ -27,7 +27,7 @@ function tokenFromUrl(url: string): string {
 }
 
 /**
- * Report item 4 (scenekiln-frontend-tests-review.md §"Переписать" #4): the existing
+ * Report item 4 (frontend tests review, "rewrite" item #4): the existing
  * monolithic frontend-e2e.test.ts only asserts that *some* alert text appeared after
  * clicking Delete — a 500 with a non-empty error message would pass the same way a
  * real deletion would. This drives the actual hosted-mode delete path (real account,

@@ -45,7 +45,7 @@ function cookieFrom(res: Response, _name: string): string | undefined {
 
 async function createAccount(pool: Awaited<ReturnType<typeof testPool>>, role: "user" | "platform_admin" = "user"): Promise<number> {
   const id = 200001 + Math.floor(Math.random() * 100000);
-  await pool.query("INSERT INTO accounts (id, email, role) OVERRIDING SYSTEM VALUE VALUES ($1, $2, $3) ON CONFLICT (id) DO NOTHING", [id, `acct-${id}@test.local`, role]);
+  await pool.query("INSERT INTO accounts (id, email, role) OVERRIDING SYSTEM VALUE VALUES ($1, $2, $3) ON CONFLICT (id) DO NOTHING", [id, `acct-${id}@example.test`, role]);
   await bumpAccountsSequence(pool);
   return id;
 }

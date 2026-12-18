@@ -11,12 +11,12 @@ function noLenient() {
 
 test("parseStructuredOutput returns the first response untouched when it already validates", async () => {
   const result = await parseStructuredOutput({
-    raw: JSON.stringify({ name: "Борин", age: 30 }),
+    raw: JSON.stringify({ name: "Mira", age: 30 }),
     schemaName: "thing",
     schema,
     lenientCoerce: noLenient(),
   });
-  assert.deepEqual(result.value, { name: "Борин", age: 30 });
+  assert.deepEqual(result.value, { name: "Mira", age: 30 });
   assert.equal(result.lenient, false);
   assert.equal(result.defaultedFieldCount, 0);
 });
@@ -24,7 +24,7 @@ test("parseStructuredOutput returns the first response untouched when it already
 test("parseStructuredOutput falls through to lenientCoerce when the first response is invalid, no repeat model call", async () => {
   let coerceIssues: z.ZodIssue[] | undefined;
   const result = await parseStructuredOutput({
-    raw: JSON.stringify({ name: "Борин", age: "thirty" }),
+    raw: JSON.stringify({ name: "Mira", age: "thirty" }),
     schemaName: "thing",
     schema,
     lenientCoerce: (candidate, issues) => {
@@ -33,7 +33,7 @@ test("parseStructuredOutput falls through to lenientCoerce when the first respon
       return { name: typeof c.name === "string" ? c.name : "unknown", age: typeof c.age === "number" ? c.age : 0 };
     },
   });
-  assert.deepEqual(result.value, { name: "Борин", age: 0 });
+  assert.deepEqual(result.value, { name: "Mira", age: 0 });
   assert.equal(result.lenient, true);
   assert.equal(result.defaultedFieldCount, 1);
   assert.equal(coerceIssues?.[0]?.path.join("."), "age");
@@ -67,13 +67,13 @@ test("parseStructuredOutput throws a clear error when even lenientCoerce can't p
 
 test("§1: finishReason='length' on an otherwise-valid response is counted as defaulted and flagged truncated, not silently clean", async () => {
   const result = await parseStructuredOutput({
-    raw: JSON.stringify({ name: "Борин", age: 30 }),
+    raw: JSON.stringify({ name: "Mira", age: 30 }),
     schemaName: "thing",
     schema,
     lenientCoerce: noLenient(),
     finishReason: "length",
   });
-  assert.deepEqual(result.value, { name: "Борин", age: 30 });
+  assert.deepEqual(result.value, { name: "Mira", age: 30 });
   assert.equal(result.truncated, true);
   assert.equal(result.defaultedFieldCount, 1);
   assert.deepEqual(result.defaultedFields, ["(truncated response)"]);
@@ -81,7 +81,7 @@ test("§1: finishReason='length' on an otherwise-valid response is counted as de
 
 test("§1: finishReason='length' combined with real schema issues reports both the zod paths and truncated=true, without double counting", async () => {
   const result = await parseStructuredOutput({
-    raw: JSON.stringify({ name: "Борин", age: "thirty" }),
+    raw: JSON.stringify({ name: "Mira", age: "thirty" }),
     schemaName: "thing",
     schema,
     finishReason: "length",
@@ -97,7 +97,7 @@ test("§1: finishReason='length' combined with real schema issues reports both t
 
 test("a normal finishReason (stop/undefined) never flips truncated, even when lenientCoerce had to kick in anyway", async () => {
   const result = await parseStructuredOutput({
-    raw: JSON.stringify({ name: "Борин", age: "thirty" }),
+    raw: JSON.stringify({ name: "Mira", age: "thirty" }),
     schemaName: "thing",
     schema,
     finishReason: "stop",

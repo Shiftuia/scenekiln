@@ -3,13 +3,13 @@ import { usdToMicros, parseMicros } from "../costs/money.js";
 
 /**
  * "Typical game" cost estimate for the pricing page's headline number
- * ("Типичная игра ≈ $X"). Two sources, in order of preference:
+ * ("Typical game ≈ $X"). Two sources, in order of preference:
  *  1. Real data — average real provider cost per completed, non-test
  *     session, computed from generation_costs (never a price-list guess),
  *     once enough sessions exist to be a believable average.
  *  2. A config default ($1.92/4h, from the research note's historical
  *     input — docs/architecture.md and 2026-09-scenekiln-visualization-
- *     and-pricing.md §"Анализ вариантов") when the sample is too small.
+ *     and-pricing.md §"Options analysis") when the sample is too small.
  *
  * Either way the caller must label which source produced the number (see
  * TypicalGameEstimate.source) — the task brief is explicit that an
@@ -69,7 +69,7 @@ export async function computeTypicalGameEstimate(
       source: "estimated",
       sampleSize: 0,
       providerCostMicros,
-      // Config default has no real per-feature split; show it all under one line rather than inventing a breakdown (task brief: "не прикреплять выдуманную разбивку к фиксированному итогу").
+      // Config default has no real per-feature split; show it all under one line rather than inventing a breakdown (task brief: do not attach an invented breakdown to a fixed total).
       breakdown: [{ label: "Estimated (not enough completed sessions yet)", providerCostMicros }],
     };
   }

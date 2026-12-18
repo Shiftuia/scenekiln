@@ -1,8 +1,8 @@
 # ADR 0002 — Pipeline stage framework: typed I/O, `stage_results`, one runner for cost/logging
 
 Status: **Accepted for the framework + facts/graph-ask wiring; chunk-pipeline wiring deferred**
-(2026-09-26 — the original ask: "видно что у нас есть разные пайплайны,
-вход, выход, результаты... чтобы потом удобно поддерживать").
+(2026-09-26 — the original ask: the different pipelines are visible, but their
+inputs, outputs and results should be easy to maintain).
 
 ## 1. Decision in one paragraph
 
@@ -44,8 +44,8 @@ with full `chunk-processor.test.ts` regression coverage run before/after, not a 
 otherwise-additive infra card. Doing it carelessly here risks exactly the double-spend bug
 ADR 0001 already documents as the worst failure mode in this codebase.
 
-Follow-up: ("scenekiln: перевести chunk-processor.ts на Stage/runner
-framework — transcribe/scene/prompt/image, без изменения формул реального биллинга") tracks
+Follow-up: ("scenekiln: move chunk-processor.ts onto the Stage/runner
+framework — transcribe/scene/prompt/image, without changing the real billing formulas") tracks
 this, scoped explicitly to require the full offline test suite green before/after with no diff
 in `chunk-processor.test.ts` assertions on spend-gate call order.
 

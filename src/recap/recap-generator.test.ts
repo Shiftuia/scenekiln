@@ -19,7 +19,7 @@ async function withSessionWithImage(fn: (ctx: { session: SessionManager; pool: p
   const session = new SessionManager(pool, base, 10);
   const dirs = await session.startNew(campaignId, 10);
   const chunk = session.createChunk(0, path.join(dirs.audio, "chunk-001.webm"));
-  session.updateChunk(chunk.id, { imagePath: path.join(dirs.images, "chunk-001.png"), recapCaption: "Герой вошёл в пещеру.", status: "DONE" });
+  session.updateChunk(chunk.id, { imagePath: path.join(dirs.images, "chunk-001.png"), recapCaption: "The hero entered the cave.", status: "DONE" });
   await session.flush();
   try {
     await fn({ session, pool, base, campaignId });
@@ -78,7 +78,7 @@ test("multiple segments: one TTS call per segment, each gets its own audioKey an
   await withSessionWithImage(async ({ pool, base, campaignId, session }) => {
     const dirs = { images: path.join(base) };
     const chunk2 = session.createChunk(1, path.join(base, "chunk-002.webm"));
-    session.updateChunk(chunk2.id, { imagePath: path.join(dirs.images, "chunk-002.png"), recapCaption: "Битва началась.", status: "DONE" });
+    session.updateChunk(chunk2.id, { imagePath: path.join(dirs.images, "chunk-002.png"), recapCaption: "The battle began.", status: "DONE" });
     await session.flush();
 
     let synthCalls = 0;

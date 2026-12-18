@@ -190,7 +190,7 @@ the original code-reading pass this builds on):
    30% of the time in this 14-image sample.
 4. **Multiple named characters in one text block with no positional
    anchoring** (confirmed by code reading, §2) — each character gets a full
-   appearance paragraph but no explicit spatial instruction ("Борин on the
+   appearance paragraph but no explicit spatial instruction ("Mira Thornfield on the
    left") beyond whatever the prompt-writer's free-text `shot` field
    supplies inconsistently (chunk 009's tiled-rooms artifact is a plausible
    symptom of this).

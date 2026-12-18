@@ -184,7 +184,7 @@ export async function findActiveSession(pool: pg.Pool, campaignId: string): Prom
 }
 
 /**
- * Card "чанки после переключения сессии": a chunk arriving for a session id
+ * Card "chunks after a session switch": a chunk arriving for a session id
  * that's no longer this campaign's active one (a stray browser tab that
  * missed startNew()/continueExisting() superseding it) shouldn't always
  * hard-409 — that loses up to 5 minutes of unretriable audio per the card's
@@ -193,7 +193,7 @@ export async function findActiveSession(pool: pg.Pool, campaignId: string): Prom
  * chunk belongs there — findActiveSession's caller can go on to load it as
  * a scratch SessionManager and process it in its own (past) session rather
  * than the campaign's current one. Anything else — never existed, deleted
- * (the trash card's explicit "не принимает" requirement), or ended
+ * (the trash card's explicit "does not accept" requirement), or ended
  * longer ago than the window — is `gone`: the terminal 410 case, since the
  * upload can never succeed by retrying.
  */
@@ -448,8 +448,8 @@ export async function getSessionDetail(
  * in Postgres, without going through a live SessionManager instance.
  *
  * stylePresetId/styleCustomText are tri-state: `undefined` (key omitted)
- * leaves the column untouched, an explicit `null` clears it (the "Как в
- * кампании" reset — session falls through to the campaign's style, see
+ * leaves the column untouched, an explicit `null` clears it (the "Same as
+ * campaign" reset — session falls through to the campaign's style, see
  * resolveStyle()). A plain COALESCE($n, col) can't express that distinction
  * (it treats "clear" and "don't touch" identically), so each field only
  * joins the SET list when the caller actually supplied it.

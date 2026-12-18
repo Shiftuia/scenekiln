@@ -58,11 +58,11 @@ function withInstantTimers<T>(fn: () => Promise<T>): Promise<T> {
 }
 
 const mapResponseBody = JSON.stringify({
-  entities: [{ name: "Борин", type: "character", description: "a warrior" }],
+  entities: [{ name: "Mira", type: "character", description: "a warrior" }],
   relations: [],
 });
 const reduceResponseBody = JSON.stringify({
-  nodes: [{ tempName: "Борин", matchedNodeId: null, type: "character", aliases: [], description: "a warrior" }],
+  nodes: [{ tempName: "Mira", matchedNodeId: null, type: "character", aliases: [], description: "a warrior" }],
   edges: [],
 });
 
@@ -85,7 +85,7 @@ test("OpenRouter map/reduce: transient 429s/5xx are retried the exact count with
         const graph = await extractAndReduce(llm, manager, campaignId, "s1", oneChunk);
 
         assert.equal(graph.nodes.length, 1);
-        assert.equal(graph.nodes[0].name, "Борин");
+        assert.equal(graph.nodes[0].name, "Mira");
       });
     }),
   );
@@ -137,7 +137,7 @@ test("Groq reduce: a request that times out is retried (matches the 429/5xx tran
       const { nodes } = await reduceSessionFacts(
         llm,
         { nodes: [], edges: [] },
-        [{ chunkId: "chunk-001", name: "Борин", type: "character", description: "a warrior" }],
+        [{ chunkId: "chunk-001", name: "Mira", type: "character", description: "a warrior" }],
         [],
         "s1",
         reducer,

@@ -1,4 +1,4 @@
-version: 5
+version: 6
 ---
 Given conflicting evidence, retain the lower confidence. A low-confidence
 relation remains low even if an older summary sounds more certain. For every
@@ -19,8 +19,8 @@ Your job is coreference and merging, NOT re-extraction:
    or genuinely new. Prefer matching an existing node over a near-duplicate;
    when genuinely unsure, create a new node (a duplicate is easy to fix, a
    wrong merge silently corrupts history). This applies to group-vs-group
-   matches too: a proposed group entity ("Отряд дворфов") that plausibly
-   names the same group as an existing one ("Дуэргары") should be matched,
+   matches too: a proposed group entity ("Band of Dwarves") that plausibly
+   names the same group as an existing one ("Stonekin") should be matched,
    not duplicated — prefer the match whenever the two could reasonably be
    the same body of creatures/NPCs, even if the wording differs.
 2. Merge proposals from this batch that clearly refer to one entity.

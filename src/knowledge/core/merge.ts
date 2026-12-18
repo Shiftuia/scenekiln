@@ -35,22 +35,32 @@ export interface MergeSessionResult {
   operationsApplied: number;
 }
 
-const CORE_MERGE_SYSTEM_PROMPT = `Ты — ассистент мастера D&D, обновляющий ядро кампании (список сущностей и сюжетных линий) после сессии.
-Твоя задача — сопоставить сущности и сюжетные линии сессии с уже существующими карточками ядра кампании.
+/**
+ * Block labels shared between the system prompt and the user prompt built in
+ * mergeSessionIntoCore. Defined once so the two cannot drift apart.
+ */
+const LABEL_EXISTING_ENTITIES = "EXISTING CARDS (ENTITIES)";
+const LABEL_EXISTING_THREADS = "EXISTING PLOT THREADS";
+const LABEL_SESSION_ENTITIES = "SESSION ENTITIES (NOT MATCHED BY STEP A)";
+const LABEL_SESSION_THREADS = "SESSION PLOT THREADS";
 
-Доступные операции (выводи ТОЛЬКО JSON с массивом operations):
-1. {"op": "link", "new_id": "<id новой сущности/линии>", "existing_id": "<id существующей карточки>"} — объединить новую сущность или линию с уже существующей.
-2. {"op": "create", "new_id": "<id новой сущности/линии>"} — создать новую карточку.
-3. {"op": "update_summary", "id": "<id существующей карточки>", "text": "<краткое резюме>"} — обновить резюме (НЕ БОЛЕЕ 3 предложений).
-4. {"op": "set_status", "id": "<id существующей карточки>", "status": "<статус>"} — обновить текущий статус.
-5. {"op": "close_thread", "id": "<id существующей линии>"} — закрыть/завершить сюжетную линию (квест, обещание, тайна).
-6. {"op": "add_alias", "id": "<id существующей сущности>", "alias": "<новое имя/прозвище>"} — добавить альтернативное имя.
+export const CORE_MERGE_SYSTEM_PROMPT = `You are a D&D game master's assistant who updates the campaign core (the list of entities and plot threads) after a session.
+Your task is to match the session's entities and plot threads against the existing campaign core cards. The user message has four blocks: ${LABEL_EXISTING_ENTITIES}, ${LABEL_EXISTING_THREADS}, ${LABEL_SESSION_ENTITIES} and ${LABEL_SESSION_THREADS}.
 
-Правила:
-- Если персонаж или локация из сессии — это та же сущность, что и существующая, используй "link", а при наличии альтернативного имени — "add_alias".
-- Если сюжетная линия завершена в сессии, вызови "close_thread".
-- Резюме должно быть лаконичным (до 3 предложений).
-- Не придумывай лишних операций.`;
+Available operations (output ONLY JSON with an operations array):
+1. {"op": "link", "new_id": "<id of the new entity/thread>", "existing_id": "<id of the existing card>"} - merge a new entity or thread into an existing one.
+2. {"op": "create", "new_id": "<id of the new entity/thread>"} - create a new card.
+3. {"op": "update_summary", "id": "<id of the existing card>", "text": "<short summary>"} - update the summary (NO MORE THAN 3 sentences).
+4. {"op": "set_status", "id": "<id of the existing card>", "status": "<status>"} - update the current status.
+5. {"op": "close_thread", "id": "<id of the existing thread>"} - close/finish a plot thread (quest, promise, mystery).
+6. {"op": "add_alias", "id": "<id of the existing entity>", "alias": "<new name/nickname>"} - add an alternative name.
+
+Rules:
+- If a character or location from the session is the same entity as an existing one, use "link", and if it has an alternative name, also "add_alias".
+- If a plot thread is finished in the session, call "close_thread".
+- Write summaries, statuses and aliases in the language of the session material (do not translate names).
+- Keep summaries concise (up to 3 sentences).
+- Do not invent unnecessary operations.`;
 
 const CORE_MERGE_SCHEMA = {
   type: "object",
@@ -228,34 +238,34 @@ export async function mergeSessionIntoCore(input: MergeSessionInput): Promise<Me
 
     // Compact list of existing cards
     const existingCardsSummary = [
-      "СУЩЕСТВУЮЩИЕ КАРТОЧКИ (СУЩНОСТИ):",
+      `${LABEL_EXISTING_ENTITIES}:`,
       ...existingEntities.map((e) => {
-        const aliases = e.aliases.length > 0 ? ` (алиасы: ${e.aliases.join(", ")})` : "";
+        const aliases = e.aliases.length > 0 ? ` (aliases: ${e.aliases.join(", ")})` : "";
         return `- [id: ${e.id}] [${e.kind}] ${e.canonical_name}${aliases}: ${e.summary.slice(0, 100)}`;
       }),
       "",
-      "СУЩЕСТВУЮЩИЕ СЮЖЕТНЫЕ ЛИНИИ (ТРЕДЫ):",
+      `${LABEL_EXISTING_THREADS}:`,
       ...existingThreads.map((t) => {
         return `- [id: ${t.id}] [${t.kind}] ${t.title} [${t.status}]: ${t.summary.slice(0, 100)}`;
       }),
     ].join("\n");
 
     const newItemsSummary = [
-      "СУЩНОСТИ СЕССИИ (НЕ СОПОСТАВЛЕНЫ ШАГОМ A):",
+      `${LABEL_SESSION_ENTITIES}:`,
       ...unmatchedEntities.map((r) => {
         const b = r.body as EntityItem;
-        const aliases = b.aliases?.length ? ` (алиасы: ${b.aliases.join(", ")})` : "";
+        const aliases = b.aliases?.length ? ` (aliases: ${b.aliases.join(", ")})` : "";
         return `- [new_id: ${r.id}] [${b.type || b.role || "npc"}] ${b.name}${aliases}: ${b.description || ""}`;
       }),
       "",
-      "СЮЖЕТНЫЕ ЛИНИИ СЕССИИ:",
+      `${LABEL_SESSION_THREADS}:`,
       ...sessionThreadRecords.map((r) => {
         const b = r.body as ThreadItem;
         return `- [new_id: ${r.id}] [quest] ${b.title} [${b.status || "open"}]: ${b.description || ""}`;
       }),
     ].join("\n");
 
-    const userPrompt = `${existingCardsSummary}\n\n${newItemsSummary}\n\nВыведи необходимые операции (link, create, update_summary, set_status, close_thread, add_alias) в JSON.`;
+    const userPrompt = `${existingCardsSummary}\n\n${newItemsSummary}\n\nOutput the necessary operations (link, create, update_summary, set_status, close_thread, add_alias) as JSON.`;
 
     const paid = await openPaidOperation(spendGate, pool, campaignId, "campaign_core", config.knowledgeCoreReserveUsd);
 

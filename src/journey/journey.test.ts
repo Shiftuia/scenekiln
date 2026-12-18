@@ -23,17 +23,17 @@ function chunk(overrides: {
   };
 }
 
-const fightEvent = (): StoryLog["events"][number] => ({ who: ["Борин"], action: "fought", kind: "fought", confidence: "high" });
+const fightEvent = (): StoryLog["events"][number] => ({ who: ["Mira"], action: "fought", kind: "fought", confidence: "high" });
 
 test("trailhead(2) -> road with a fight(1) -> port(3) -> ship(1) yields 3 stops + 1 leg with a fight icon", () => {
   const chunks = [
-    chunk({ startedAt: "2026-01-01T00:00:00Z", location: "Таверна" }),
-    chunk({ startedAt: "2026-01-01T00:10:00Z", location: "Таверна" }),
+    chunk({ startedAt: "2026-01-01T00:00:00Z", location: "Tavern" }),
+    chunk({ startedAt: "2026-01-01T00:10:00Z", location: "Tavern" }),
     chunk({ startedAt: "2026-01-01T00:20:00Z", location: "", events: [fightEvent()] }),
-    chunk({ startedAt: "2026-01-01T00:30:00Z", location: "Порт" }),
-    chunk({ startedAt: "2026-01-01T00:40:00Z", location: "Порт" }),
-    chunk({ startedAt: "2026-01-01T00:50:00Z", location: "Порт" }),
-    chunk({ startedAt: "2026-01-01T01:00:00Z", location: "Корабль" }),
+    chunk({ startedAt: "2026-01-01T00:30:00Z", location: "Port" }),
+    chunk({ startedAt: "2026-01-01T00:40:00Z", location: "Port" }),
+    chunk({ startedAt: "2026-01-01T00:50:00Z", location: "Port" }),
+    chunk({ startedAt: "2026-01-01T01:00:00Z", location: "Ship" }),
   ];
   const journey = buildJourneyFromChunks(chunks, []);
   assert.equal(journey.stops.length, 3);
@@ -44,15 +44,15 @@ test("trailhead(2) -> road with a fight(1) -> port(3) -> ship(1) yields 3 stops 
 
 test("a repeat visit to the same stop loops back instead of creating a duplicate", () => {
   const chunks = [
-    chunk({ startedAt: "2026-01-01T00:00:00Z", location: "Таверна" }),
+    chunk({ startedAt: "2026-01-01T00:00:00Z", location: "Tavern" }),
     chunk({ startedAt: "2026-01-01T00:10:00Z", location: "" }),
-    chunk({ startedAt: "2026-01-01T00:20:00Z", location: "Порт" }),
+    chunk({ startedAt: "2026-01-01T00:20:00Z", location: "Port" }),
     chunk({ startedAt: "2026-01-01T00:30:00Z", location: "" }),
-    chunk({ startedAt: "2026-01-01T00:40:00Z", location: "Таверна" }),
+    chunk({ startedAt: "2026-01-01T00:40:00Z", location: "Tavern" }),
   ];
   const journey = buildJourneyFromChunks(chunks, []);
   assert.equal(journey.stops.length, 2);
-  const tavern = journey.stops.find((s) => s.name === "Таверна");
+  const tavern = journey.stops.find((s) => s.name === "Tavern");
   assert.equal(tavern?.visitCount, 2);
   assert.equal(journey.legs.length, 2);
   assert.equal(journey.legs[1].toStopId, tavern?.id);
@@ -71,17 +71,17 @@ test("two spellings of the same place (case/underscore) fold into one stop even 
 
 test("a passing location with no event and less than a full chunk drops into the leg, not a stop", () => {
   const chunks = [
-    chunk({ startedAt: "2026-01-01T00:00:00Z", location: "Таверна" }),
-    chunk({ startedAt: "2026-01-01T00:10:00Z", location: "Мост", isFull: false }),
-    chunk({ startedAt: "2026-01-01T00:20:00Z", location: "Порт" }),
+    chunk({ startedAt: "2026-01-01T00:00:00Z", location: "Tavern" }),
+    chunk({ startedAt: "2026-01-01T00:10:00Z", location: "Bridge", isFull: false }),
+    chunk({ startedAt: "2026-01-01T00:20:00Z", location: "Port" }),
   ];
   const journey = buildJourneyFromChunks(chunks, []);
   assert.equal(journey.stops.length, 2);
-  assert.ok(!journey.stops.some((s) => s.name === "Мост"));
+  assert.ok(!journey.stops.some((s) => s.name === "Bridge"));
 });
 
 test("session marks are returned independent of stop/leg computation", () => {
-  const chunks = [chunk({ startedAt: "2026-01-01T00:00:00Z", location: "Таверна" })];
+  const chunks = [chunk({ startedAt: "2026-01-01T00:00:00Z", location: "Tavern" })];
   const sessions = [{ sessionId: "s1", name: "Session 1", occurredAt: "2026-01-01T00:00:00Z" }];
   const journey = buildJourneyFromChunks(chunks, sessions);
   assert.deepEqual(journey.sessionMarks, sessions);

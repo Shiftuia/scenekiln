@@ -72,7 +72,7 @@ test("analyzeScene runs analyst then prompt writer and assembles the SceneAnalys
   assert.equal(result.image_prompt, "Wide shot, low angle. A cave mouth ringed with glowing blue runes. Cold blue glow from within, dusk outside. Focal point: the glowing runes.");
   assert.deepEqual(result.character_actions, [{ name: "Fighter", action: "peers inside, crouched, torch raised" }]);
   assert.equal(result.visual?.shot, "Wide shot, low angle");
-  assert.equal(result.promptVersion, "analyst@8,writer@4");
+  assert.equal(result.promptVersion, "analyst@9,writer@4");
   assert.deepEqual(result.models, { analyst: "a-model", promptWriter: "b-model" });
 
   assert.equal(llm.requests.length, 2);
@@ -92,7 +92,7 @@ test("analyzeScene skips the prompt writer when generate_image is false", async 
   assert.equal(result.generate_image, false);
   assert.equal(result.image_prompt, "");
   assert.equal(result.visual, undefined);
-  assert.equal(result.promptVersion, "analyst@8");
+  assert.equal(result.promptVersion, "analyst@9");
   assert.equal(llm.requests.length, 1);
 });
 
@@ -117,13 +117,13 @@ test("in_game defaults to true for back-compat with analyses predating the field
 test("the prompt writer never receives the transcript, roster descriptions or player names", async () => {
   const llm = twoCallLlm(analystRaw());
   await analyzeScene(llm, {
-    transcript: "Борин лупит мечом весь в кровище",
+    transcript: "Mira whacks it with the sword, covered in gore",
     campaignName: "Secret Campaign",
     gameMasterName: "Morgan",
     characters: [{ name: "Fighter", description: "grumpy dwarf who loves beer", playerName: "Alex" }],
   });
   const writer = llm.requests[1];
-  assert.doesNotMatch(writer.user, /кровище|Secret Campaign|Morgan|Alex|loves beer/);
+  assert.doesNotMatch(writer.user, /covered in gore|Secret Campaign|Morgan|Alex|loves beer/);
   assert.match(writer.user, /Fighter — current form: humanoid \(usual body\); doing: peers inside/);
   // Safety remains a substantial share even in the enabled, less restrictive policy.
   const safety = writer.system.slice(writer.system.indexOf("CONTENT SAFETY"), writer.system.indexOf("Respond with STRICT JSON"));
@@ -154,12 +154,12 @@ test("analyzeScene includes initialDescription only before a real previous scene
   assert.match(llm.requests[0].user, /we fled the cave, exhausted/);
 
   await analyzeScene(llm, {
-    previousScene: { location: "Tavern", description: "A cozy tavern.", characters_present: [{ name: "Lyra", present: true, form: "tiger" }], important_visual_elements: [] },
+    previousScene: { location: "Tavern", description: "A cozy tavern.", characters_present: [{ name: "Sela", present: true, form: "tiger" }], important_visual_elements: [] },
     initialDescription: "we fled the cave, exhausted",
     transcript: "...",
   });
   assert.doesNotMatch(llm.requests[1].user, /we fled the cave, exhausted/);
-  assert.match(llm.requests[1].user, /Characters: Lyra \(form: tiger\)/);
+  assert.match(llm.requests[1].user, /Characters: Sela \(form: tiger\)/);
 });
 
 test("campaign prompt separates GM attribution and player hints", async () => {
@@ -207,7 +207,7 @@ test("analyst output never carries diarization speaker indices forward (scrubbed
       current_scene: {
         location: "Camp of Speaker 0",
         description: "Speaker1 stands guard.",
-        characters_present: [{ name: "Borin", present: true, form: null, condition: null, current_action: "listens to Speaker 0" }],
+        characters_present: [{ name: "Mira", present: true, form: null, condition: null, current_action: "listens to Speaker 0" }],
         important_visual_elements: ["fire lit by Speaker 3"],
       },
     }));
@@ -251,18 +251,18 @@ test("analyzeScene recovers from missing fields and non-JSON garbage via lenient
 test("runPromptWriter normalises null/humanoid forms and empty focal elements", async () => {
   const { writer } = getPrompts();
   const visual = await runPromptWriter(
-    providerReturning(writerRaw({ characters: [{ name: "Lyra", action: "prowls", pose: null, form: "a large tiger" }, { name: "Borin", action: "swings", pose: "", form: "humanoid" }], focal_element: "null" })),
+    providerReturning(writerRaw({ characters: [{ name: "Sela", action: "prowls", pose: null, form: "a large tiger" }, { name: "Mira", action: "swings", pose: "", form: "humanoid" }], focal_element: "null" })),
     { scene: normalizeSceneState({ location: "L", description: "D", characters_present: [], important_visual_elements: [] }) },
     writer,
   );
   assert.deepEqual(visual.characters, [
-    { name: "Lyra", action: "prowls", form: "a large tiger" },
-    { name: "Borin", action: "swings" },
+    { name: "Sela", action: "prowls", form: "a large tiger" },
+    { name: "Mira", action: "swings" },
   ]);
   assert.equal(visual.focal_element, undefined);
   assert.deepEqual(toCharacterActions(visual), [
-    { name: "Lyra", action: "prowls", form: "a large tiger" },
-    { name: "Borin", action: "swings" },
+    { name: "Sela", action: "prowls", form: "a large tiger" },
+    { name: "Mira", action: "swings" },
   ]);
 });
 
@@ -272,18 +272,18 @@ test("buildPromptWriterUserPrompt lists only present characters with form/condit
       location: "Forest",
       description: "Orcs attack",
       characters_present: [
-        { name: "Borin", present: true, condition: "wounded", current_action: "fights" },
-        { name: "Lyra", present: true, form: "cat" },
-        { name: "Iskra", present: false },
+        { name: "Mira", present: true, condition: "wounded", current_action: "fights" },
+        { name: "Sela", present: true, form: "cat" },
+        { name: "Tobin", present: false },
       ],
       important_visual_elements: ["orcs"],
     },
     styleHints: "film still",
   });
   assert.match(user, /PARTY MEMBERS ON SCREEN \(2\)/);
-  assert.match(user, /- Borin — current form: humanoid \(usual body\); condition: wounded; doing: fights/);
-  assert.match(user, /- Lyra — current form: cat/);
-  assert.doesNotMatch(user, /Iskra/);
+  assert.match(user, /- Mira — current form: humanoid \(usual body\); condition: wounded; doing: fights/);
+  assert.match(user, /- Sela — current form: cat/);
+  assert.doesNotMatch(user, /Tobin/);
   assert.match(user, /STYLE .*film still/);
 });
 
@@ -330,10 +330,10 @@ test("repairUnescapedQuotes leaves valid JSON untouched", () => {
 
 test("analyzeScene repairs a response truncated mid-string (reproduces the original chunk-002 production bug)", async () => {
   const truncated =
-    '{\n  "summary": "The party was ambushed by orcs.",\n  "current_scene": {\n    "location": "A clearing near an old house",\n    "description": "A chaotic battlefield.",\n    "characters_present": [\n      { "name": "Borin", "present": true, "form": null, "condition": null, "current_action": null }\n    ],\n    "important_visual_elements": [\n      "Orc attackers"\n    ]\n  },\n  "generate_image": false,\n  "reason": "New enemies appeared.",\n  "';
+    '{\n  "summary": "The party was ambushed by orcs.",\n  "current_scene": {\n    "location": "A clearing near an old house",\n    "description": "A chaotic battlefield.",\n    "characters_present": [\n      { "name": "Mira", "present": true, "form": null, "condition": null, "current_action": null }\n    ],\n    "important_visual_elements": [\n      "Orc attackers"\n    ]\n  },\n  "generate_image": false,\n  "reason": "New enemies appeared.",\n  "';
   const result = await analyzeScene(providerReturning(truncated), { transcript: "..." });
   assert.equal(result.current_scene.location, "A clearing near an old house");
-  assert.deepEqual(result.current_scene.characters_present, [{ name: "Borin", present: true }]);
+  assert.deepEqual(result.current_scene.characters_present, [{ name: "Mira", present: true }]);
   assert.equal(result.generate_image, false);
 });
 
@@ -361,7 +361,7 @@ test("prompt files carry a version header and load from prompts/", () => {
   const raw = readFileSync(path.join(ROOT_DIR, "prompts", "analyst.md"), "utf-8");
   assert.match(raw, /^version: \d+\n---\n/);
   const { analyst, writer } = getPrompts();
-  assert.equal(analyst.version, "8");
+  assert.equal(analyst.version, "9");
   assert.equal(writer.version, "4");
 });
 
@@ -449,13 +449,13 @@ test("normalizeSceneState upgrades old string[] characters_present and keeps ric
   const scene = normalizeSceneState({
     location: "L",
     description: "D",
-    characters_present: ["Borin", { name: "Lyra", present: true, form: "tiger", condition: "null", current_action: "prowls" }, { name: "Iskra", present: false }] as never,
+    characters_present: ["Mira", { name: "Sela", present: true, form: "tiger", condition: "null", current_action: "prowls" }, { name: "Tobin", present: false }] as never,
     important_visual_elements: undefined as never,
   });
   assert.deepEqual(scene.characters_present, [
-    { name: "Borin", present: true },
-    { name: "Lyra", present: true, form: "tiger", current_action: "prowls" },
-    { name: "Iskra", present: false },
+    { name: "Mira", present: true },
+    { name: "Sela", present: true, form: "tiger", current_action: "prowls" },
+    { name: "Tobin", present: false },
   ]);
   assert.deepEqual(scene.important_visual_elements, []);
 });

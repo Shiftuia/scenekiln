@@ -26,13 +26,35 @@ export interface AskKnowledgeOptions extends RetrieveOptions {
   model?: string;
 }
 
+/**
+ * Intentional Cyrillic: the app supports Russian-language sessions, so the
+ * detector below recognises a Russian question and the not-in-the-record
+ * reply is localised to match it. The same Russian string is mirrored in
+ * public-src/src/components/knowledge/KnowledgeAskPanel.tsx.
+ */
 export function isRussianText(text: string): boolean {
   return /[а-яё]/i.test(text);
 }
 
+export const NOT_IN_RECORD_EN = "Not in the record";
+/** Intentional Cyrillic: Russian "not in the record" reply (see isRussianText). */
+export const NOT_IN_RECORD_RU = "В записях этого нет";
+
 export function notInTheRecordAnswer(question: string): string {
-  return isRussianText(question) ? "В записях этого нет" : "Not in the record";
+  return isRussianText(question) ? NOT_IN_RECORD_RU : NOT_IN_RECORD_EN;
 }
+
+/**
+ * Block labels shared between QA_SYSTEM_PROMPT and the user prompt built in
+ * askKnowledge. Defined once so the two cannot drift apart.
+ */
+const LABEL_CORE_MATERIAL = "MATERIAL (CAMPAIGN CORE)";
+const LABEL_RETRIEVED_RECORDS = "RETRIEVED NOTE RECORDS";
+const LABEL_RETRIEVED_PASSAGES = "RETRIEVED TRANSCRIPT PASSAGES";
+const LABEL_QUESTION = "QUESTION";
+const LABEL_PASSAGE = "Passage";
+const LABEL_SESSION = "session";
+const LABEL_CHUNK = "chunk";
 
 const QA_ANSWER_SCHEMA = {
   type: "object",
@@ -58,14 +80,14 @@ const QA_ANSWER_SCHEMA = {
   },
 };
 
-export const QA_SYSTEM_PROMPT = `Ты отвечаешь мастеру D&D на вопросы о кампании, опираясь ТОЛЬКО на предоставленные материалы (ядро кампании и найденные фрагменты). Не додумывай и не используй внешние знания.
+export const QA_SYSTEM_PROMPT = `You answer a D&D game master's questions about the campaign using ONLY the provided material (the ${LABEL_CORE_MATERIAL} and the retrieved passages). Do not speculate and do not use outside knowledge. Answer in the language of the question.
 
-ЖЕСТКИЕ ПРАВИЛА:
-1. Любое утверждение должно строго подтверждаться приведенными найденными записями заметок или фрагментами транскрипта с указанием цитаты в поле citations.
-2. Каждая цитата в поле citations должна ссылаться на действительный id из найденных материалов: { "kind": "record" | "passage", "id": string, "session_id": number, "chunk_index": number | null }.
-3. Если в найденных материалах нет фактов для ответа или нет подтверждающей цитаты — верни answer = "Not in the record" (или "В записях этого нет", если вопрос на русском), citations = [] и confidence = "low". Утверждения без цитат запрещены.
-4. Отвечай кратко, по существу вопроса.
-5. Если найденные материалы противоречат друг другу (разные записи дают разные ответы на один и тот же вопрос по сути) или вопрос требует свести несколько отдельно описанных сущностей/событий в один однозначный факт (число, личность, кто именно), а материалы не называют это напрямую и однозначно — НЕ выбирай один вариант и не выдавай его как установленный факт. Прямо укажи в answer, что запись противоречива или не устанавливает это однозначно (сформулируй, что известно по отдельности), и используй confidence = "low" или "medium", а не "high".`;
+HARD RULES:
+1. Every claim must be strictly supported by the retrieved note records (${LABEL_RETRIEVED_RECORDS}) or transcript fragments (${LABEL_RETRIEVED_PASSAGES}), with the citation given in the citations field.
+2. Every citation in the citations field must reference a valid id from the retrieved material: { "kind": "record" | "passage", "id": string, "session_id": number, "chunk_index": number | null }.
+3. If the retrieved material contains no facts for the answer or no supporting citation, return answer = "${NOT_IN_RECORD_EN}" (or "${NOT_IN_RECORD_RU}" if the question is in Russian), citations = [] and confidence = "low". Claims without citations are forbidden.
+4. Answer briefly and to the point.
+5. If the retrieved material contradicts itself (different records give different answers to essentially the same question) or the question requires combining several separately described entities/events into one unambiguous fact (a number, an identity, who exactly) and the material does not state it directly and unambiguously, do NOT pick one variant and present it as established fact. State plainly in the answer that the record is contradictory or does not establish this unambiguously (say what is known separately), and use confidence = "low" or "medium", not "high".`;
 
 export async function askKnowledge(
   pool: pg.Pool,
@@ -109,22 +131,22 @@ export async function askKnowledge(
 
     // 3. Format prompt
     const recordsSection = retrieved.records
-      .map((r) => `- [ID: ${r.id}] [сессия ${r.sessionId}] ${r.text}`)
+      .map((r) => `- [ID: ${r.id}] [${LABEL_SESSION} ${r.sessionId}] ${r.text}`)
       .join("\n");
 
     const passagesSection = retrieved.passages
       .map(
         (p) =>
-          `### Фрагмент [ID: ${p.id}] (сессия ${p.sessionId}, чанк ${p.chunkIndex ?? 0})\n${p.text}`,
+          `### ${LABEL_PASSAGE} [ID: ${p.id}] (${LABEL_SESSION} ${p.sessionId}, ${LABEL_CHUNK} ${p.chunkIndex ?? 0})\n${p.text}`,
       )
       .join("\n\n");
 
-    const bodyText = `## НАЙДЕННЫЕ ЗАПИСИ ЗАМЕТОК\n${recordsSection || "(нет записей)"}\n\n## НАЙДЕННЫЕ ФРАГМЕНТЫ ТРАНСКРИПТА\n${passagesSection || "(нет фрагментов)"}\n\nВОПРОС:\n${question}`;
+    const bodyText = `## ${LABEL_RETRIEVED_RECORDS}\n${recordsSection || "(no records)"}\n\n## ${LABEL_RETRIEVED_PASSAGES}\n${passagesSection || "(no passages)"}\n\n${LABEL_QUESTION}:\n${question}`;
 
     const userContent = [
       {
         type: "text",
-        text: `МАТЕРИАЛ (ЯДРО КАМПАНИИ):\n${core.markdown}`,
+        text: `${LABEL_CORE_MATERIAL}:\n${core.markdown}`,
         cache_control: { type: "ephemeral" },
       },
       {
@@ -132,7 +154,7 @@ export async function askKnowledge(
         text: `\n\n${bodyText}`,
       },
     ];
-    const fullUserPrompt = `МАТЕРИАЛ (ЯДРО КАМПАНИИ):\n${core.markdown}\n\n${bodyText}`;
+    const fullUserPrompt = `${LABEL_CORE_MATERIAL}:\n${core.markdown}\n\n${bodyText}`;
 
     let callCostUsd: number | null = null;
     let completionText = "";

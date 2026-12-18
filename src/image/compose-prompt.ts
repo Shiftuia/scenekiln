@@ -89,8 +89,8 @@ function normalize(name: string): string {
 
 /**
  * Loose name match: exact (case-insensitive), or one contains the other, or
- * they share the first word (so "Борин" matches "Борин Медный", and "Kaira the
- * Trickster" matches "Kaira"). Names shorter than 3 characters only match
+ * they share the first word (so "Mira" matches "Mira Thornfield", and "Old Harl the
+ * Miller" matches "Old Harl"). Names shorter than 3 characters only match
  * exactly, to avoid accidental substring hits.
  */
 export function namesMatch(a: string, b: string): boolean {

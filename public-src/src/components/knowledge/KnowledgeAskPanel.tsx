@@ -90,6 +90,7 @@ export function KnowledgeAskPanel({ campaignId, paidCallsEnabled, onCitationsCha
 
   const isNotInRecord =
     result?.answer === "Not in the record" ||
+    // Intentional Russian: the server's localized "not in the record" reply for Russian campaigns.
     result?.answer === "В записях этого нет" ||
     (result && result.citations.length === 0 && result.confidence === "low");
 

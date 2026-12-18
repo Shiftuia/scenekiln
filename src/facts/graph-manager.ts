@@ -68,7 +68,7 @@ interface ChangeEventRow {
  * tagged with a hidden session's exact id (not the "manual"/untagged
  * default — see CampaignGraphManager class doc) is reverted to its
  * `before` snapshot, but only when nothing has touched that fact since — an
- * edit made truly outside any session ("ручные правки человека") never
+ * edit made truly outside any session (a manual human edit) never
  * carries a session id and so is never touched here.
  */
 export function computeSessionContribution(
@@ -182,7 +182,7 @@ async function recordChange(client: Queryable, campaignId: string, factKind: "no
  *    ever INSERTs, and a fact that contradicts an earlier one is a new row
  *    whose `supersedes` points at the old edge's id, never an UPDATE.
  *  - createNode/updateNode/deleteNode (and the edge equivalents) are the
- *    human graph-edit API's path (card: "ручное редактирование графа"): a
+ *    human graph-edit API's path (card: manual graph editing): a
  *    human editing an existing fact really does correct that SAME row in
  *    place (typo/mistake fix) rather than fork a new one, so these DO
  *    UPDATE — origin flips to `human_edited` and `version` increments,
@@ -502,7 +502,7 @@ export class CampaignGraphManager {
    * Corrects an existing node's name/description/type in place (not a new
    * row — see class doc). `expectedVersion`, when given, must match the
    * current row or this throws GraphConflictError instead of silently
-   * clobbering a concurrent edit (card: "не терять чужие изменения молча").
+   * clobbering a concurrent edit (card: never silently lose someone else's changes).
    */
   async updateNode(campaignId: string, nodeId: string, patch: { name?: string; description?: string; type?: FactNodeType }, expectedVersion?: number, sessionId?: string): Promise<FactNode> {
     const current = await this.pool.query<FactNodeRow>(
@@ -619,8 +619,8 @@ export class CampaignGraphManager {
    * single-best-sentence description for a coreference hit (matchedNodeId)
    * — not a human correction, so this doesn't touch `origin`/`version`
    * (those track the human-edit optimistic-concurrency path) but does write
-   * an `updated` change event with `actor: "model"` so `load()`'s "старые
-   * узлы не обновляются" gap stays closed and the update is auditable
+   * an `updated` change event with `actor: "model"` so `load()`'s "existing
+   * nodes are never updated" gap stays closed and the update is auditable
    *. Per fact-reducer.md the reducer already folds old +
    * new information into one complete sentence, so this REPLACES the stored
    * description rather than concatenating — concatenating old text is what

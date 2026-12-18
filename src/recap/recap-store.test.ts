@@ -27,7 +27,7 @@ async function withEligibleSession(fn: (ctx: { base: string; pool: pg.Pool; camp
   const session = new SessionManager(pool, base, 10);
   const dirs = await session.startNew(campaignId, 10);
   const chunk = session.createChunk(0, path.join(dirs.audio, "chunk-001.webm"));
-  session.updateChunk(chunk.id, { imagePath: path.join(dirs.images, "chunk-001.png"), recapCaption: "Герой вошёл в пещеру.", status: "DONE" });
+  session.updateChunk(chunk.id, { imagePath: path.join(dirs.images, "chunk-001.png"), recapCaption: "The hero entered the cave.", status: "DONE" });
   await session.flush();
   try {
     await fn({ base, pool, campaignId, sessionId: session.sessionId! });
@@ -98,7 +98,7 @@ test("recoverInterrupted marks a recap left generating by a restart as FAILED an
     const store = slowSynthesizeStore(pool, base, 5, { count: 0 });
     await pool.query(
       `UPDATE game_sessions SET recap = $1::jsonb WHERE campaign_id = $2 AND slug = $3`,
-      [JSON.stringify({ status: "GENERATING_AUDIO", script: "Герой вошёл в пещеру." }), campaignId, sessionId],
+      [JSON.stringify({ status: "GENERATING_AUDIO", script: "The hero entered the cave." }), campaignId, sessionId],
     );
 
     assert.equal(await store.recoverInterrupted(), 1);
@@ -142,7 +142,7 @@ test("manifest maps slides to media URLs with caption/timing/per-slide audio fro
     assert.equal(manifest?.slides?.length, 1);
     assert.match(manifest!.slides![0].imageUrl, new RegExp(`/media/${campaignId}/sessions/${sessionId}/images/chunk-001\\.png$`));
     assert.match(manifest!.slides![0].audioUrl ?? "", new RegExp(`/media/${campaignId}/sessions/${sessionId}/recap/segments/.+\\.mp3$`));
-    assert.equal(manifest!.slides![0].caption, "Герой вошёл в пещеру.");
+    assert.equal(manifest!.slides![0].caption, "The hero entered the cave.");
     assert.equal(manifest!.slides![0].startMs, 0);
     assert.ok(manifest!.slides![0].durationMs > 0);
   });

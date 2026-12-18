@@ -5,7 +5,7 @@
 -- whole record as JSONB (rather than a column per field) matches how much
 -- of this shape already changes per feature (photoLocation, referenceMode,
 -- visual* fields) without a migration each time — see design doc §1 intro:
--- "метаданные и структурированные поля (JSONB)" is explicitly the pattern
+-- "metadata and structured fields (JSONB)" is explicitly the pattern
 -- chosen for chunks.analysis; campaigns/characters follow the same rule.
 
 ALTER TABLE campaigns ADD COLUMN data JSONB NOT NULL DEFAULT '{}';

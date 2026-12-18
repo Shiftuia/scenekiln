@@ -23,7 +23,7 @@ async function fixture() {
   const campaign = new CampaignManager(pool, dir);
   const accountId = 900001 + Math.floor(Math.random() * 1000000);
   const ids = [accountId, accountId + 1];
-  await pool.query("INSERT INTO accounts (id, email) OVERRIDING SYSTEM VALUE VALUES ($1,$2),($3,$4) ON CONFLICT (id) DO NOTHING", [ids[0], `adam-${ids[0]}@test.local`, ids[1], `david-${ids[1]}@test.local`]);
+  await pool.query("INSERT INTO accounts (id, email) OVERRIDING SYSTEM VALUE VALUES ($1,$2),($3,$4) ON CONFLICT (id) DO NOTHING", [ids[0], `adam-${ids[0]}@example.test`, ids[1], `david-${ids[1]}@example.test`]);
   await bumpAccountsSequence(pool);
   const adam = await campaign.createCampaign("Adam private campaign", undefined, String(ids[0]));
   const david = await campaign.createCampaign("David private campaign", undefined, String(ids[1]));

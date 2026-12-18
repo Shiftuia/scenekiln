@@ -106,7 +106,7 @@ test("TV page: overlay fades out after timeout, reappears on key press, I toggle
               json: async () => ({
                 id: "secret-session-id-1234",
                 campaignId: "c1",
-                name: "Уезжаем на корабле",
+                name: "Leaving by ship",
                 images: ["http://example/1.png", "http://example/2.png"],
                 isFresh: false,
                 processing: { active: false },

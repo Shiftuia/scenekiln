@@ -118,7 +118,7 @@ export const config = {
   // the same choice VISUAL_CARD_MODEL made.
   promptWriterModel: process.env.PROMPT_WRITER_MODEL ?? "google/gemini-3.5-flash",
   transcriptionModel: process.env.TRANSCRIPTION_MODEL ?? "microsoft/mai-transcribe-2",
-  // seedream-5-0-lite (the operator's decision, 2026-09-25 post-game review, reverting
+  // seedream-5-0-lite (the operator's decision, post-game review, reverting
   // the same day's klein-4b switch): klein drew visibly worse than seedream at
   // the table — "seedream is still the better model, it draws normally; flux
   // is expensive and draws badly" — cost delta ($0.035/image vs klein's
@@ -168,7 +168,7 @@ export const config = {
   // x-ai/ models, or prepended into the TTS input for google/ models (see
   // OpenRouterTtsProvider) — ignored by everything else.
   ttsInstructions: process.env.TTS_INSTRUCTIONS
-    ?? "Ты рассказчик у костра. Говори неспешно, тепло, с паузами, как будто вспоминаешь историю, которая была на самом деле.",
+    ?? "You are a storyteller by the campfire. Speak unhurriedly and warmly, with pauses, as if recalling a story that really happened. Narrate in the language of the session.",
   ttsResponseFormat: process.env.TTS_RESPONSE_FORMAT ?? "mp3",
   recapNarrationModel: process.env.RECAP_NARRATION_MODEL ?? "google/gemini-3.5-flash",
   // Hard cost ceiling (see decision doc §0): caps worst-case TTS spend per recap.

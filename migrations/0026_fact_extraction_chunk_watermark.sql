@@ -1,5 +1,5 @@
--- fact-extraction-analysis.md / campaign-language-facts.md §4: "Continue → Stop
--- той же сессии — извлечение снова идёт по всем чанкам?" — yes, extractSessionFacts
+-- fact-extraction-analysis.md / campaign-language-facts.md §4: "after Continue → Stop
+-- of the same session, does extraction run over all chunks again?" — yes, extractSessionFacts
 -- queried every DONE chunk with no memory of what a previous run already fed into
 -- extraction, so re-stopping after a Continue duplicated every fact. This column
 -- records the highest chunk index a fact-extraction run has already consumed for

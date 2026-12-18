@@ -20,6 +20,7 @@ const KNOWN_NEW_NODE_NAMES = Object.fromEntries(
 ) as Record<string, string | null>;
 
 function foldLabel(s: string): string {
+  // Same ё/е folding as src/facts/extraction.ts: Russian transcripts use the two spellings interchangeably.
   return s.trim().toLowerCase().replace(/ё/g, "е").replace(/[\s_]+/g, " ");
 }
 
@@ -62,7 +63,7 @@ function classify(side: string): { resolved: boolean; reason: string } {
   if (foldedSide === foldedName) {
     return { resolved: true, reason: `fold-matches new node "${knownName}"` };
   }
-  return { resolved: false, reason: `fold-normalization does NOT bridge "${side}" <-> "${knownName}" (cross-language/alias mismatch, not a case/ё-е/_-space variant)` };
+  return { resolved: false, reason: `fold-normalization does NOT bridge "${side}" <-> "${knownName}" (cross-language/alias mismatch, not a case, Russian yo-ye spelling, or underscore-vs-space variant)` };
 }
 
 const text = readFileSync(REPORT_PATH, "utf-8");

@@ -253,7 +253,7 @@ async function main() {
   // today's per-process setInterval/fire-and-forget behaviour unchanged,
   // until the flag flips (ADR §7 step 3). chunk.process migrated in card 3
   // step 3, restricted to ROLE=all only until card 6 (the project decision,
-  // 2026-09-25 card comment thread) — see chunk-process-job.ts's doc comment
+  // card comment thread) — see chunk-process-job.ts's doc comment
   // for why: with STORAGE_DRIVER=disk it reads audio/writes artifacts from
   // local disk (ADR §2 S15), so it must stay on the one process that also
   // received the upload. Card 6 lifted the restriction for

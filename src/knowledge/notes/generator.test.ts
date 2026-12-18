@@ -14,57 +14,57 @@ function makeFakeChunk(index: number, text: string): ChunkTranscript {
 
 test("extractSessionNotes: extracts entities, relations, threads, and verifies quotes", async () => {
   const chunks = [
-    makeFakeChunk(1, "Мастер: Король Эльдрин просит отряд найти потерянный амулет рассвета в башне теней."),
-    makeFakeChunk(2, "В башне теней отряд встречает гоблина Сникса, который крадёт амулет."),
+    makeFakeChunk(1, "GM: Old Harl asks the party to find the lost lantern of dawn in the Sunken Mill."),
+    makeFakeChunk(2, "In the Sunken Mill the party meets the goblin Snix, who steals the lantern."),
   ];
 
   const call1Response = JSON.stringify({
     entities: [
       {
-        name: "Король Эльдрин",
+        name: "Old Harl",
         type: "character",
         role: "npc",
-        aliases: ["Эльдрин"],
-        description: "Правитель королевства, выдавший задание найти амулет.",
-        status: "жив",
+        aliases: ["Harl"],
+        description: "Local elder who gave the quest to find the lantern.",
+        status: "alive",
         known: false,
-        quotes: [{ chunk: 1, text: "Король Эльдрин просит отряд найти потерянный амулет" }],
+        quotes: [{ chunk: 1, text: "Old Harl asks the party to find the lost lantern" }],
       },
       {
-        name: "Амулет рассвета",
+        name: "Lantern of Dawn",
         type: "item",
         role: "none",
-        aliases: ["амулет"],
-        description: "Древняя реликвия света.",
-        status: "украден гоблином",
+        aliases: ["lantern"],
+        description: "Ancient relic of light.",
+        status: "stolen by a goblin",
         known: false,
-        quotes: [{ chunk: 1, text: "потерянный амулет рассвета в башне теней" }],
+        quotes: [{ chunk: 1, text: "the lost lantern of dawn in the Sunken Mill" }],
       },
       {
-        name: "Сникс",
+        name: "Snix",
         type: "character",
         role: "npc",
-        aliases: ["гоблин"],
-        description: "Хитрый гоблин-вор.",
-        status: "жив",
+        aliases: ["goblin"],
+        description: "Cunning goblin thief.",
+        status: "alive",
         known: false,
         quotes: [
           // Valid quote
-          { chunk: 2, text: "гоблина Сникса который крадет амулет" },
+          { chunk: 2, text: "the goblin Snix who steals the lantern" },
           // Invented quote that should be dropped
-          { chunk: 2, text: "Сникс выпивает зелье невидимости и исчезает" },
+          { chunk: 2, text: "Snix drinks a potion of invisibility and vanishes" },
         ],
       },
       {
-        name: "Призрак башни",
+        name: "Phantom of the Mill",
         type: "monster",
         role: "none",
         aliases: [],
-        description: "Опасное привидение.",
-        status: "неизвестно",
+        description: "Dangerous ghost.",
+        status: "unknown",
         known: false,
         // Only an invalid quote -> becomes unsupported=true
-        quotes: [{ chunk: 2, text: "Призрак нападает из темноты" }],
+        quotes: [{ chunk: 2, text: "A phantom attacks from the dark" }],
       },
     ],
   });
@@ -72,33 +72,33 @@ test("extractSessionNotes: extracts entities, relations, threads, and verifies q
   const call2Response = JSON.stringify({
     relations: [
       {
-        from: "Сникс",
-        to: "Амулет рассвета",
-        label: "украл",
+        from: "Snix",
+        to: "Lantern of Dawn",
+        label: "stole",
         type_hint: "owns",
         when: "now",
         certainty: "high",
-        quote: { chunk: 2, text: "гоблина Сникса, который крадёт амулет" },
+        quote: { chunk: 2, text: "the goblin Snix, who steals the lantern" },
       },
     ],
     threads: [
       {
-        title: "Поиски амулета рассвета",
+        title: "Search for the Lantern of Dawn",
         status: "open",
-        description: "Найти и вернуть реликвию королю.",
-        given_by: "Король Эльдрин",
-        involved: ["Сникс", "Король Эльдрин"],
-        quote: { chunk: 1, text: "найти потерянный амулет рассвета" },
+        description: "Find the relic and return it to Old Harl.",
+        given_by: "Old Harl",
+        involved: ["Snix", "Old Harl"],
+        quote: { chunk: 1, text: "find the lost lantern of dawn" },
       },
     ],
     route: [
       {
-        place: "Башня теней",
+        place: "The Sunken Mill",
         parent: "",
         chunk_from: 1,
         chunk_to: 2,
-        what_happened: "Отряд проник в башню и столкнулся со Сниксом.",
-        quote: { chunk: 2, text: "В башне теней отряд встречает гоблина" },
+        what_happened: "The party entered the mill and ran into Snix.",
+        quote: { chunk: 2, text: "In the Sunken Mill the party meets the goblin" },
       },
     ],
   });
@@ -122,7 +122,7 @@ test("extractSessionNotes: extracts entities, relations, threads, and verifies q
     campaignId: "test-campaign",
     sessionId: "session-01",
     chunks,
-    roster: [{ name: "Варис", playerName: "Иван" }],
+    roster: [{ name: "Mira Thornfield", playerName: "Alex" }],
   };
 
   const result = await extractSessionNotes(fakeLlm, models, input);
@@ -131,15 +131,15 @@ test("extractSessionNotes: extracts entities, relations, threads, and verifies q
   assert.equal(result.data.entities.length, 4);
 
   // Check quotes and unsupported flags
-  const eld = result.data.entities.find((e) => e.name === "Король Эльдрин")!;
+  const eld = result.data.entities.find((e) => e.name === "Old Harl")!;
   assert.equal(eld.quotes.length, 1);
   assert.equal(eld.unsupported, false);
 
-  const snix = result.data.entities.find((e) => e.name === "Сникс")!;
+  const snix = result.data.entities.find((e) => e.name === "Snix")!;
   assert.equal(snix.quotes.length, 1, "Only the verbatim quote should survive");
   assert.equal(snix.unsupported, false);
 
-  const ghost = result.data.entities.find((e) => e.name === "Призрак башни")!;
+  const ghost = result.data.entities.find((e) => e.name === "Phantom of the Mill")!;
   assert.equal(ghost.quotes.length, 0);
   assert.equal(ghost.unsupported, true, "Claim without surviving quotes must be marked unsupported");
 
@@ -150,7 +150,7 @@ test("extractSessionNotes: extracts entities, relations, threads, and verifies q
 });
 
 test("extractSessionNotes: triggers fallback model on invalid JSON / provider error after 1 retry", async () => {
-  const chunks = [makeFakeChunk(1, "Герои исследуют пещеру дракона.")];
+  const chunks = [makeFakeChunk(1, "The heroes explore the dragon's cave.")];
 
   let primaryAttempts = 0;
   let fallbackAttempts = 0;
@@ -158,14 +158,14 @@ test("extractSessionNotes: triggers fallback model on invalid JSON / provider er
   const validResponse = JSON.stringify({
     entities: [
       {
-        name: "Дракон",
+        name: "Dragon",
         type: "monster",
         role: "none",
         aliases: [],
-        description: "Красный дракон.",
-        status: "спит",
+        description: "Red dragon.",
+        status: "asleep",
         known: false,
-        quotes: [{ chunk: 1, text: "пещеру дракона" }],
+        quotes: [{ chunk: 1, text: "the dragon's cave" }],
       },
     ],
     relations: [],
@@ -212,7 +212,7 @@ test("extractSessionNotes: triggers fallback model on invalid JSON / provider er
 });
 
 test("extractSessionNotes: throws error on response truncation (finish_reason=length)", async () => {
-  const chunks = [makeFakeChunk(1, "Герои исследуют пещеру дракона.")];
+  const chunks = [makeFakeChunk(1, "The heroes explore the dragon's cave.")];
 
   const fakeLlm: LLMProvider = {
     async complete(req: LLMCompletionRequest) {

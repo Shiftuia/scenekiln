@@ -6,26 +6,26 @@ import type { CharacterAction } from "../types.js";
 
 const group = { path: "/group.jpg", mimeType: "image/jpeg" } as const;
 const roster = [
-  { name: "Borin", anchor: "the dwarf", photoLocation: "in the centre of the photo", referenceCrop: { path: "/borin.jpg", mimeType: "image/jpeg" } },
-  { name: "Kaira", anchor: "the archer", photoLocation: "on the right of the photo", referenceCrop: { path: "/kaira.jpg", mimeType: "image/jpeg" } },
-  { name: "Lyra", anchor: "the mage", photoLocation: "on the left of the photo", referenceCrop: { path: "/lyra.jpg", mimeType: "image/jpeg" } },
+  { name: "Mira", anchor: "the dwarf", photoLocation: "in the centre of the photo", referenceCrop: { path: "/mira.jpg", mimeType: "image/jpeg" } },
+  { name: "Tobin", anchor: "the archer", photoLocation: "on the right of the photo", referenceCrop: { path: "/tobin.jpg", mimeType: "image/jpeg" } },
+  { name: "Sela", anchor: "the mage", photoLocation: "on the left of the photo", referenceCrop: { path: "/sela.jpg", mimeType: "image/jpeg" } },
 ];
 const actions: CharacterAction[] = [
-  { name: "Borin", position: "left" },
-  { name: "Kaira", position: "right" },
-  { name: "Lyra", position: "background" },
+  { name: "Mira", position: "left" },
+  { name: "Tobin", position: "right" },
+  { name: "Sela", position: "background" },
 ];
 
 test("only the at-most-2 focal characters (position left/right/center) get a personal reference image; background is excluded even with a crop on file", () => {
   const refs = buildReferenceSet({ mode: "crops+group", roster, present: roster, characterActions: actions, groupPhoto: group });
-  assert.deepEqual(refs.images.map((r) => r.path), ["/borin.jpg", "/kaira.jpg"]);
-  assert.deepEqual(refs.slots, [{ kind: "character", name: "Borin" }, { kind: "character", name: "Kaira" }]);
+  assert.deepEqual(refs.images.map((r) => r.path), ["/mira.jpg", "/tobin.jpg"]);
+  assert.deepEqual(refs.slots, [{ kind: "character", name: "Mira" }, { kind: "character", name: "Tobin" }]);
 });
 
 test("a focal character currently in a non-humanoid form gets no reference image (their crop shows the usual body)", () => {
-  const shapeshifted: CharacterAction[] = [{ name: "Borin", position: "left", form: "a large tiger" }, { name: "Kaira", position: "right" }];
+  const shapeshifted: CharacterAction[] = [{ name: "Mira", position: "left", form: "a large tiger" }, { name: "Tobin", position: "right" }];
   const refs = buildReferenceSet({ mode: "crops+group", roster, present: roster, characterActions: shapeshifted, groupPhoto: group });
-  assert.deepEqual(refs.slots, [{ kind: "character", name: "Kaira" }]);
+  assert.deepEqual(refs.slots, [{ kind: "character", name: "Tobin" }]);
 });
 
 test("crop reference instruction binds each focal character to its image index by anchor, never by roster name", () => {
@@ -33,7 +33,7 @@ test("crop reference instruction binds each focal character to its image index b
   const prompt = composeImagePrompt({ scene: "Forest path", roster, presentNames: roster.map((c) => c.name), characterActions: actions, references: refs.slots });
   assert.match(prompt, /On the left, the dwarf \(image 1\)/);
   assert.match(prompt, /On the right, the archer \(image 2\)/);
-  assert.doesNotMatch(prompt, /\bTur\b|\bKaira\b|\bLyra\b/);
+  assert.doesNotMatch(prompt, /\bMira\b|\bTobin\b|\bSela\b/);
 });
 
 test("without any characterActions, nobody is focal and buildReferenceSet attaches nothing even with crops on file", () => {
@@ -54,9 +54,9 @@ test("without personal character images, no focal character has a crop even thou
 
 test("maxReferences trims excess eligible characters by priorityOrder, not roster order (flag off + big party)", () => {
   const allFocal: CharacterAction[] = [
-    { name: "Borin", position: "left" },
-    { name: "Kaira", position: "right" },
-    { name: "Lyra", position: "center" },
+    { name: "Mira", position: "left" },
+    { name: "Tobin", position: "right" },
+    { name: "Sela", position: "center" },
   ];
   const refs = buildReferenceSet({
     mode: "crops+group",
@@ -65,16 +65,16 @@ test("maxReferences trims excess eligible characters by priorityOrder, not roste
     characterActions: allFocal,
     groupPhoto: group,
     maxReferences: 2,
-    priorityOrder: ["Lyra", "Borin"],
+    priorityOrder: ["Sela", "Mira"],
   });
-  assert.deepEqual(refs.slots, [{ kind: "character", name: "Lyra" }, { kind: "character", name: "Borin" }]);
+  assert.deepEqual(refs.slots, [{ kind: "character", name: "Sela" }, { kind: "character", name: "Mira" }]);
 });
 
 test("maxReferences falls back to roster order for names absent from priorityOrder", () => {
   const allFocal: CharacterAction[] = [
-    { name: "Borin", position: "left" },
-    { name: "Kaira", position: "right" },
-    { name: "Lyra", position: "center" },
+    { name: "Mira", position: "left" },
+    { name: "Tobin", position: "right" },
+    { name: "Sela", position: "center" },
   ];
   const refs = buildReferenceSet({
     mode: "crops+group",
@@ -85,5 +85,5 @@ test("maxReferences falls back to roster order for names absent from priorityOrd
     maxReferences: 2,
     priorityOrder: [],
   });
-  assert.deepEqual(refs.slots, [{ kind: "character", name: "Borin" }, { kind: "character", name: "Kaira" }]);
+  assert.deepEqual(refs.slots, [{ kind: "character", name: "Mira" }, { kind: "character", name: "Tobin" }]);
 });

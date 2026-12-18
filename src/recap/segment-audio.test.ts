@@ -23,7 +23,7 @@ function baseConfig(base: string, overrides: Partial<SegmentSynthesisConfig> = {
   };
 }
 
-const seg = (chunkId: string, text = "Герой вошёл в пещеру."): Omit<RecapSegment, "startMs" | "durationMs"> => ({ chunkId, text, imagePath: `/x/${chunkId}.png` });
+const seg = (chunkId: string, text = "The hero entered the cave."): Omit<RecapSegment, "startMs" | "durationMs"> => ({ chunkId, text, imagePath: `/x/${chunkId}.png` });
 
 test("synthesizes one clip per segment, writes its own audioKey and ffprobe duration", async () => {
   const base = await mkdtemp(path.join(tmpdir(), "dnd-segment-audio-"));

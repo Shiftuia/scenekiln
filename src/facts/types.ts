@@ -37,7 +37,7 @@ export interface FactNode {
   id: string;
   type: FactNodeType;
   name: string;
-  /** Alternate names/pronouns this entity has been referred to by (coreference resolution), e.g. ["он", "воин"]. */
+  /** Alternate names/pronouns this entity has been referred to by (coreference resolution), e.g. ["she", "the ranger"]. */
   aliases: string[];
   description: string;
   /** pc|npc for type==="character", set deterministically by reduceSessionFacts from the campaign roster — never by the model. Undefined for non-character types. */

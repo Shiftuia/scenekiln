@@ -1,3 +1,4 @@
+// Intentional Cyrillic: this file proves Russian self-intro cue detection and Cyrillic name matching in the validator.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { validateRollcall, type RollcallSlot, type RollcallSegment } from "./rollcall-validator.js";
@@ -5,10 +6,10 @@ import { validateRollcall, type RollcallSlot, type RollcallSegment } from "./rol
 function makeSlots(): RollcallSlot[] {
   return [
     { characterId: "gm", characterName: "Ведущий", isHost: true, startTime: 0, endTime: 5, durationSeconds: 5 },
-    { characterId: "c1", characterName: "Борин", playerName: "Игрок А", startTime: 5, endTime: 10, durationSeconds: 5 },
-    { characterId: "c2", characterName: "Лира", playerName: "Игрок Г", startTime: 10, endTime: 15, durationSeconds: 5 },
-    { characterId: "c3", characterName: "Эладор", playerName: "Лена", startTime: 15, endTime: 20, durationSeconds: 5 },
-    { characterId: "c4", characterName: "Финн", playerName: "Коля", startTime: 20, endTime: 25, durationSeconds: 5 },
+    { characterId: "c1", characterName: "Тобин", playerName: "Игрок А", startTime: 5, endTime: 10, durationSeconds: 5 },
+    { characterId: "c2", characterName: "Села", playerName: "Игрок Г", startTime: 10, endTime: 15, durationSeconds: 5 },
+    { characterId: "c3", characterName: "Эладор", playerName: "Алекс", startTime: 15, endTime: 20, durationSeconds: 5 },
+    { characterId: "c4", characterName: "Финн", playerName: "Тейлор", startTime: 20, endTime: 25, durationSeconds: 5 },
   ];
 }
 
@@ -16,9 +17,9 @@ test("validateRollcall: 5/5 ok when each slot introduces character and distinct 
   const slots = makeSlots();
   const segments: RollcallSegment[] = [
     { start: 0.5, end: 4.5, speaker: 0, text: "Привет всем, я ведущий сегодняшней игры" },
-    { start: 5.5, end: 9.5, speaker: 1, text: "Меня зовут Игрок А, я играю за Борина" },
-    { start: 10.5, end: 14.5, speaker: 2, text: "Я Игрок Г, играю за Лира" },
-    { start: 15.5, end: 19.5, speaker: 3, text: "Я Лена, мой персонаж Эладор" },
+    { start: 5.5, end: 9.5, speaker: 1, text: "Меня зовут Игрок А, я играю за Тобина" },
+    { start: 10.5, end: 14.5, speaker: 2, text: "Я Игрок Г, играю за Села" },
+    { start: 15.5, end: 19.5, speaker: 3, text: "Я Алекс, мой персонаж Эладор" },
     { start: 20.5, end: 24.5, speaker: 4, text: "Всем привет, я играю за Финна" },
   ];
 
@@ -30,12 +31,12 @@ test("validateRollcall: 5/5 ok when each slot introduces character and distinct 
   assert.equal(result.problems.length, 0);
 });
 
-test("validateRollcall: не распознан when slot has no speech or character name is missing", () => {
+test("validateRollcall: not recognized when slot has no speech or character name is missing", () => {
   const slots = makeSlots();
   const segments: RollcallSegment[] = [
     { start: 0.5, end: 4.5, speaker: 0, text: "Я ведущий" },
-    // Slot 1 (Борин) is silent/missing
-    { start: 10.5, end: 14.5, speaker: 2, text: "Я Игрок Г, играю за Лира" },
+    // Slot 1 (Тобин) is silent/missing
+    { start: 10.5, end: 14.5, speaker: 2, text: "Я Игрок Г, играю за Села" },
     // Slot 3 (Эладор) says phrase without character name
     { start: 15.5, end: 19.5, speaker: 3, text: "Привет, я просто тут сижу" },
     { start: 20.5, end: 24.5, speaker: 4, text: "Я играю за Финна" },
@@ -46,7 +47,7 @@ test("validateRollcall: не распознан when slot has no speech or chara
   const pTur = result.problems.find((p) => p.slotId === "c1");
   assert.ok(pTur);
   assert.equal(pTur.kind, "unrecognized");
-  assert.match(pTur.message, /Could not make out the slot for Борин/);
+  assert.match(pTur.message, /Could not make out the slot for Тобин/);
 
   const pElador = result.problems.find((p) => p.slotId === "c3");
   assert.ok(pElador);
@@ -54,12 +55,12 @@ test("validateRollcall: не распознан when slot has no speech or chara
   assert.match(pElador.message, /Could not make out the slot for Эладор/);
 });
 
-test("validateRollcall: лишний голос (6 голосов на 5 слотов)", () => {
+test("validateRollcall: extra voice (6 voices for 5 slots)", () => {
   const slots = makeSlots();
   const segments: RollcallSegment[] = [
     { start: 0.5, end: 4.5, speaker: 0, text: "Я ведущий" },
-    { start: 5.5, end: 9.5, speaker: 1, text: "Я играю за Борина" },
-    { start: 10.5, end: 14.5, speaker: 2, text: "Я играю за Лира" },
+    { start: 5.5, end: 9.5, speaker: 1, text: "Я играю за Тобина" },
+    { start: 10.5, end: 14.5, speaker: 2, text: "Я играю за Села" },
     { start: 15.5, end: 19.5, speaker: 3, text: "Я Эладор" },
     { start: 20.5, end: 23.0, speaker: 4, text: "Я Финн" },
     { start: 23.5, end: 24.8, speaker: 5, text: "Ой извините фоновый шум" }, // 6th speaker
@@ -72,13 +73,13 @@ test("validateRollcall: лишний голос (6 голосов на 5 сло�
   assert.match(pExtra.message, /Heard 6 voices for 5 people/);
 });
 
-test("validateRollcall: слились (2 слота получили 1 метку спикера)", () => {
+test("validateRollcall: merged (2 slots got 1 speaker label)", () => {
   const slots = makeSlots();
   const segments: RollcallSegment[] = [
     { start: 0.5, end: 4.5, speaker: 0, text: "Я ведущий" },
-    { start: 5.5, end: 9.5, speaker: 1, text: "Я играю за Борина" },
-    // Slot 2 (Лира) is also assigned speaker 1!
-    { start: 10.5, end: 14.5, speaker: 1, text: "Я играю за Лира" },
+    { start: 5.5, end: 9.5, speaker: 1, text: "Я играю за Тобина" },
+    // Slot 2 (Села) is also assigned speaker 1!
+    { start: 10.5, end: 14.5, speaker: 1, text: "Я играю за Села" },
     { start: 15.5, end: 19.5, speaker: 2, text: "Я Эладор" },
     { start: 20.5, end: 24.5, speaker: 3, text: "Я Финн" },
   ];
@@ -87,16 +88,16 @@ test("validateRollcall: слились (2 слота получили 1 метк
   assert.equal(result.verified, "failed");
   const pMerged = result.problems.find((p) => p.kind === "voices_merged");
   assert.ok(pMerged);
-  assert.match(pMerged.message, /The voices of Борин and Лира aren't distinguishable/);
+  assert.match(pMerged.message, /The voices of Тобин and Села aren't distinguishable/);
 });
 
-test("validateRollcall: имя другого персонажа в слоте (перепутали очередь)", () => {
+test("validateRollcall: another character's name in the slot (turns mixed up)", () => {
   const slots = makeSlots();
   const segments: RollcallSegment[] = [
     { start: 0.5, end: 4.5, speaker: 0, text: "Я ведущий" },
-    // Slot 1 (Борин) says "играю за Лира"
-    { start: 5.5, end: 9.5, speaker: 1, text: "Я Игрок Г, играю за Лира" },
-    { start: 10.5, end: 14.5, speaker: 2, text: "Я Лира" },
+    // Slot 1 (Тобин) says "играю за Села"
+    { start: 5.5, end: 9.5, speaker: 1, text: "Я Игрок Г, играю за Села" },
+    { start: 10.5, end: 14.5, speaker: 2, text: "Я Села" },
     { start: 15.5, end: 19.5, speaker: 3, text: "Я Эладор" },
     { start: 20.5, end: 24.5, speaker: 4, text: "Я Финн" },
   ];
@@ -106,17 +107,17 @@ test("validateRollcall: имя другого персонажа в слоте (
   const pWrong = result.problems.find((p) => p.kind === "wrong_name");
   assert.ok(pWrong);
   assert.equal(pWrong.slotId, "c1");
-  assert.match(pWrong.message, /In the slot for Борин, «Лира» was heard — wrong turn\?/);
+  assert.match(pWrong.message, /In the slot for Тобин, «Села» was heard — wrong turn\?/);
 });
 
-test("validateRollcall: неизвестное имя — подсказка, не ошибка", () => {
+test("validateRollcall: unknown name is a hint, not an error", () => {
   const slots = makeSlots();
   const segments: RollcallSegment[] = [
     { start: 0.5, end: 4.5, speaker: 0, text: "Я ведущий" },
-    { start: 5.5, end: 9.5, speaker: 1, text: "Меня зовут Вася, я играю за Борина" }, // "Вася" is not in roster player names
-    { start: 10.5, end: 14.5, speaker: 2, text: "Я Игрок Г, играю за Лира" },
-    { start: 15.5, end: 19.5, speaker: 3, text: "Я Лена, мой персонаж Эладор" },
-    { start: 20.5, end: 24.5, speaker: 4, text: "Я Коля, играю за Финна" },
+    { start: 5.5, end: 9.5, speaker: 1, text: "Меня зовут Вася, я играю за Тобина" }, // "Вася" is not in roster player names
+    { start: 10.5, end: 14.5, speaker: 2, text: "Я Игрок Г, играю за Села" },
+    { start: 15.5, end: 19.5, speaker: 3, text: "Я Алекс, мой персонаж Эладор" },
+    { start: 20.5, end: 24.5, speaker: 4, text: "Я Тейлор, играю за Финна" },
   ];
 
   const result = validateRollcall(slots, segments);
@@ -128,14 +129,14 @@ test("validateRollcall: неизвестное имя — подсказка, н
   assert.match(pUnknown.message, /«Вася» was heard, but there's no such player in the roster — who is this\?/);
 });
 
-test("validateRollcall: два игрока с одинаковым именем — не ошибка", () => {
+test("validateRollcall: two players with the same name is not an error", () => {
   const slots: RollcallSlot[] = [
-    { characterId: "c1", characterName: "Борин", playerName: "Игрок А", startTime: 0, endTime: 5, durationSeconds: 5 },
-    { characterId: "c2", characterName: "Лира", playerName: "Игрок А", startTime: 5, endTime: 10, durationSeconds: 5 },
+    { characterId: "c1", characterName: "Тобин", playerName: "Игрок А", startTime: 0, endTime: 5, durationSeconds: 5 },
+    { characterId: "c2", characterName: "Села", playerName: "Игрок А", startTime: 5, endTime: 10, durationSeconds: 5 },
   ];
   const segments: RollcallSegment[] = [
-    { start: 0.5, end: 4.5, speaker: 0, text: "Я Игрок А, играю за Борина" },
-    { start: 5.5, end: 9.5, speaker: 1, text: "Я тоже Игрок А, играю за Лира" },
+    { start: 0.5, end: 4.5, speaker: 0, text: "Я Игрок А, играю за Тобина" },
+    { start: 5.5, end: 9.5, speaker: 1, text: "Я тоже Игрок А, играю за Села" },
   ];
 
   const result = validateRollcall(slots, segments);
@@ -143,7 +144,7 @@ test("validateRollcall: два игрока с одинаковым именем
   assert.equal(result.problems.filter((p) => !p.isHint).length, 0);
 });
 
-test("validateRollcall: два персонажа с одинаковым именем — отключение сопоставления по тексту, не ошибка", () => {
+test("validateRollcall: two characters with the same name disables text matching, not an error", () => {
   const slots: RollcallSlot[] = [
     { characterId: "c1", characterName: "Воин", playerName: "Игрок А", startTime: 0, endTime: 5, durationSeconds: 5 },
     { characterId: "c2", characterName: "Воин", playerName: "Игрок Г", startTime: 5, endTime: 10, durationSeconds: 5 },

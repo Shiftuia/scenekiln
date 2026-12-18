@@ -10,7 +10,7 @@ import { purgeSessionPermanently } from "../session/session-manager.js";
 import { sweepExpiredCapReservations } from "../costs/spend-reservation.js";
 import { QUEUES } from "./boss.js";
 
-/** Card requirement, not user-configurable like recap/transcript retention (config.ts) — "восстановление одной кнопкой в течение 30 дней" is the product promise, changing it would silently break that guarantee. */
+/** Card requirement, not user-configurable like recap/transcript retention (config.ts) — "one-click restore within 30 days" is the product promise, changing it would silently break that guarantee. */
 const SESSION_TRASH_RETENTION_DAYS = 30;
 
 /**
@@ -39,7 +39,7 @@ export interface RetentionSweepDeps extends SessionTrashSweepDeps {
 
 /**
  * Permanently purges every session whose trash window (SESSION_TRASH_RETENTION_DAYS
- * after game_sessions.deleted_at) has passed — the "окончательное удаление"
+ * after game_sessions.deleted_at) has passed — the "permanent deletion"
  * step of the card. One row at a time via purgeSessionPermanently() so a
  * mid-sweep failure on one session never blocks the rest.
  */
